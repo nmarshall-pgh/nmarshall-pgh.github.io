@@ -1,3 +1,8 @@
+---
+layout: default
+title: "Resumé"
+---
+
 # Occupation {#Occupation}
 **Leave Administrator I**, Sparrow
 - October 2026 - Present
@@ -14,8 +19,8 @@
 ***
 
 # Education {#Education}
-**M.A. Theological Studies**, Franciscan University of Steubenville
-- In Progress
+**M.A. Theology and Christian Ministry**, Franciscan University of Steubenville
+- Expected May 2028
 - *Some coursework at University of St. Mary of the Lake*
 
 **B.A. Philosophy; Social & Political History**, Carnegie Mellon University
