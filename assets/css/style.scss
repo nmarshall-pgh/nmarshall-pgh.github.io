@@ -3,25 +3,16 @@
 @import "{{ site.theme }}";
 
 // color variables for original theming - looked too washed out though :/
-// $dark-brown: #47342b;
-// $light-brown: #69544A;
-// $pale-sky: #CCDDE2;
-// $coral: #F35247;
-// $parchment: #F5F2EB;
-// $ink: #181818;
-// $cardinal: #800020;
-// $navy: #004080;
-$softivory: #FAF5F0;
+$txtIvory: #FAF5F0;
+$trimGold: #FDB90B;
 
-// "Golden Hour" codes from Tobias van Schneider's my mind
-$sungold: #FDB90B;
-$burntorange: #9A3412;
-// $warmbrown: #321913;
+$bgNavy: #1E293B;
+$bgGreen: #0b3d2e;
 
 // Easy theme switcher
-$bgColor: $burntorange;
-$txtColor: $softivory;
-$trimColor: $sungold;
+$bgColor: $bgNavy;
+$txtColor: $txtIvory;
+$trimColor: $trimGold;
 
 // add "!important" if not rendering properly to override Jekyll theme
 body {
