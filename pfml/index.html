@@ -1,1 +1,1347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>North American Paid Family and Medical Leave</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .jurisdiction-path {
+      transition: fill 0.15s ease, stroke 0.15s ease, opacity 0.15s ease;
+      cursor: pointer;
+    }
+    .jurisdiction-path:hover {
+      stroke: #0f172a;
+      stroke-width: 1.5px;
+      filter: brightness(0.94);
+    }
+    .jurisdiction-dimmed {
+      opacity: 0.24;
+    }
+    .dc-callout {
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .dc-callout:hover circle {
+      stroke: #0f172a;
+      stroke-width: 2px;
+    }
+    #tooltip {
+      pointer-events: none;
+      transition: opacity 0.1s ease;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-14 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+          PFML
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold text-slate-900 leading-tight">
+            North American Paid Family and Medical Leave
+          </h1>
+          <p class="text-xs text-slate-500">
+            <span id="headerSubtitle">Click any state, province, DC, or territory to view status, effective date &amp; notes</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Local JSON Controls (hidden in read-only mode) -->
+      <div id="editorToolbar" class="hidden flex-wrap items-center gap-2">
+        <button id="btnExportJson" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+          Export JSON
+        </button>
+        <label for="inputImportJson" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+          Import JSON
+        </label>
+        <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+        <button id="btnViewJson" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+          View JSON
+        </button>
+        <button id="btnResetDefaults" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-300 text-rose-600 hover:bg-rose-50 transition">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toolbar: Search, Filters & Legend -->
+  <section class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4 pb-2">
+    <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <!-- Search & Filter Pills -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative w-full sm:w-64">
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Jump to state, province, territory..."
+            autocomplete="off"
+            class="w-full pl-3 pr-8 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+          />
+          <button id="clearSearchBtn" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold px-1">
+            ✕
+          </button>
+          <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-y-auto z-40"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5" id="filterPills">
+          <button data-filter="all" type="button" class="filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-900 text-white transition">
+            All (<span id="countAll">0</span>)
+          </button>
+          <button data-filter="active" type="button" class="filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full" style="background-color: #70A37F;"></span>Public PFML (<span id="countActive">0</span>)
+          </button>
+          <button data-filter="private_pfml" type="button" class="filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full" style="background-color: #F0544F;"></span>Privately Funded PFML (<span id="countPrivatePfml">0</span>)
+          </button>
+          <button data-filter="upcoming" type="button" class="filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full" style="background-color: #F5CB5C;"></span>Upcoming (<span id="countUpcoming">0</span>)
+          </button>
+          <button data-filter="voluntary" type="button" class="filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full" style="background-color: #6279B8;"></span>Voluntary (<span id="countVoluntary">0</span>)
+          </button>
+          <button data-filter="nuanced" type="button" class="filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full" style="background-color: #6D326D;"></span>Nuanced (<span id="countNuanced">0</span>)
+          </button>
+          <button data-filter="none" type="button" class="filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span>No PFML (<span id="countNone">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded-sm inline-block border border-slate-400/40" style="background: repeating-linear-gradient(45deg, #F5CB5C, #F5CB5C 3px, #cbd5e1 3px, #cbd5e1 6px);"></span>
+          Partial (County/Local)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded-sm inline-block" style="background-color: #70A37F;"></span>
+          Full (Statewide)
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Map Area -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 pb-8 flex-1 flex flex-col gap-4">
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden relative">
+      <!-- Zoom Controls -->
+      <div class="absolute top-3 right-3 z-20 flex flex-col gap-1 bg-white/95 backdrop-blur border border-slate-200 rounded-lg p-1 shadow-sm">
+        <button id="zoomInBtn" type="button" title="Zoom in" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-slate-700 font-semibold text-sm">+</button>
+        <button id="zoomOutBtn" type="button" title="Zoom out" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-slate-700 font-semibold text-sm">−</button>
+        <button id="zoomResetBtn" type="button" title="Reset view" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-slate-600 text-xs font-medium">⟲</button>
+      </div>
+
+      <!-- Loading / Error Banner -->
+      <div id="mapStatus" class="py-24 text-center text-sm text-slate-500">
+        Loading US &amp; Canada map boundaries...
+      </div>
+
+      <!-- SVG Map -->
+      <svg id="mapSvg" viewBox="0 0 1100 680" class="w-full h-auto hidden select-none bg-sky-50/40"></svg>
+    </div>
+
+    <!-- Non-contiguous US State & Territories Insets -->
+    <section aria-label="Hawaii and US Territories">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Non-Contiguous State &amp; U.S. Territories
+        </h2>
+        <span class="text-xs text-slate-400"><span id="insetHint">Hover or click any inset to view details</span></span>
+      </div>
+      <div id="insetsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-3.5 px-4 text-center text-xs text-slate-500">
+    Maintained by <a href="https://nmarshall-pgh.github.io/" class="text-slate-700 font-medium underline hover:text-emerald-700 transition">Nicholas Marshall</a>. Last update on <span id="lastUpdatedDate">December 13, 2026</span>.
+  </footer>
+
+  <!-- Floating Hover Tooltip -->
+  <div id="tooltip" class="fixed z-50 hidden max-w-xs bg-slate-900 text-white text-xs rounded-lg px-3 py-2 shadow-xl">
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <span id="ttName" class="font-semibold text-sm"></span>
+      <span id="ttBadge" class="px-1.5 py-0.5 rounded text-[10px] font-semibold"></span>
+    </div>
+    <div id="ttMeta" class="text-slate-300 text-[11px] mb-1"></div>
+    <div id="ttNote" class="text-slate-200 line-clamp-3 leading-relaxed"></div>
+  </div>
+
+  <!-- State Notes Editor Modal -->
+  <div id="editorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 bg-slate-50">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="modalTitle" class="text-lg font-bold text-slate-900"></h2>
+            <span id="modalCodeBadge" class="px-2 py-0.5 text-xs font-semibold rounded bg-slate-200 text-slate-700"></span>
+          </div>
+          <p id="modalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/60 transition text-lg leading-none">
+          ✕
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <!-- Read-Only View (default) -->
+        <div id="modalReadOnlyBody" class="space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="roStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold"></span>
+            <span id="roScopeBadge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700"></span>
+            <span id="roDateBadge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700"></span>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Notes
+            </div>
+            <div id="roNotesContent" class="text-sm text-slate-700 whitespace-pre-wrap break-words leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- Edit View (enabled with ?edit=1) -->
+        <div id="modalEditBody" class="hidden space-y-4">
+        <!-- Paid Family Leave Status Selector -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Paid Family &amp; Medical Leave Status
+          </label>
+          <div id="statusOptionsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button type="button" data-status-opt="active" class="status-opt-btn px-2.5 py-2 text-xs font-medium rounded-lg border text-left flex items-center gap-2 transition">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background-color: #70A37F;"></span>Public PFML
+            </button>
+            <button type="button" data-status-opt="private_pfml" class="status-opt-btn px-2.5 py-2 text-xs font-medium rounded-lg border text-left flex items-center gap-2 transition">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background-color: #F0544F;"></span>Privately Funded PFML
+            </button>
+            <button type="button" data-status-opt="upcoming" class="status-opt-btn px-2.5 py-2 text-xs font-medium rounded-lg border text-left flex items-center gap-2 transition">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background-color: #F5CB5C;"></span>Upcoming
+            </button>
+            <button type="button" data-status-opt="voluntary" class="status-opt-btn px-2.5 py-2 text-xs font-medium rounded-lg border text-left flex items-center gap-2 transition">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background-color: #6279B8;"></span>Voluntary
+            </button>
+            <button type="button" data-status-opt="nuanced" class="status-opt-btn px-2.5 py-2 text-xs font-medium rounded-lg border text-left flex items-center gap-2 transition">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background-color: #6D326D;"></span>Nuanced
+            </button>
+            <button type="button" data-status-opt="none" class="status-opt-btn px-2.5 py-2 text-xs font-medium rounded-lg border text-left flex items-center gap-2 transition">
+              <span class="w-3 h-3 rounded-full bg-slate-400 shrink-0"></span>No PFML
+            </button>
+          </div>
+        </div>
+
+        <!-- Coverage Scope: Full vs Partial -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div>
+            <div class="text-xs font-semibold text-slate-800">Geographic Coverage Scope</div>
+            <div class="text-[11px] text-slate-500">Partial displays diagonal stripes (county/local only)</div>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-xs font-medium">
+            <button id="scopeFullBtn" type="button" class="px-2.5 py-1 rounded-md transition">Full</button>
+            <button id="scopePartialBtn" type="button" class="px-2.5 py-1 rounded-md transition">Partial</button>
+          </div>
+        </div>
+
+        <!-- Effective / Expected Effective Date -->
+        <div>
+          <label for="effectiveDateInput" class="block text-xs font-semibold text-slate-700 mb-1">
+            Effective Date (Actual or Expected)
+          </label>
+          <div class="flex items-center gap-2">
+            <input
+              id="effectiveDateInput"
+              type="date"
+              class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <button id="clearDateBtn" type="button" class="px-2.5 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Notes Textarea -->
+        <div>
+          <label for="notesTextarea" class="block text-xs font-semibold text-slate-700 mb-1">
+            Notes
+          </label>
+          <textarea
+            id="notesTextarea"
+            rows="4"
+            placeholder="Add notes about benefit duration, wage replacement, eligibility, or paste reference URLs (https://...)..."
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-y"
+          ></textarea>
+        </div>
+
+        <!-- Rendered Notes Preview with Clickable Links -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+            Formatted Notes &amp; Clickable Links
+          </div>
+          <div id="notesLinkPreview" class="text-sm text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
+            <span class="text-slate-400 italic">No notes yet.</span>
+          </div>
+        </div>
+      </div>
+
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button id="cancelModalBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition">
+          Cancel
+        </button>
+        <button id="saveModalBtn" type="button" class="px-4 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition shadow-sm">
+          Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Raw JSON Viewer Modal -->
+  <div id="jsonModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h2 class="text-base font-bold text-slate-900">Local JSON Store</h2>
+        <div class="flex items-center gap-2">
+          <button id="copyJsonBtn" type="button" class="px-3 py-1 text-xs font-medium bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition">
+            Copy JSON
+          </button>
+          <button id="closeJsonModalBtn" type="button" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/60 transition">
+            ✕
+          </button>
+        </div>
+      </div>
+      <pre id="jsonPre" class="p-4 text-xs font-mono text-slate-800 bg-slate-950/5 overflow-auto flex-1"></pre>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Modal -->
+  <div id="confirmResetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+      <h2 class="text-base font-bold text-slate-900">Reset to Default Data?</h2>
+      <p class="text-sm text-slate-600">
+        This will replace your local JSON notes with the built-in 2026 US &amp; Canada paid family leave baseline.
+      </p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelResetBtn" type="button" class="px-3.5 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100">
+          Cancel
+        </button>
+        <button id="confirmResetBtn" type="button" class="px-3.5 py-1.5 text-sm font-medium text-white bg-rose-600 rounded-lg hover:bg-rose-700">
+          Reset Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg"></div>
+
+  <script>
+    (function () {
+      const IS_EDIT_MODE = new URLSearchParams(window.location.search).get('edit') === '1';
+      const STORAGE_KEY = 'pfml_tracker_v1';
+      const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
+      const US_TOPO_URL = 'https://cdn.jsdelivr.net/npm/@d3ts/us-atlas@1.0.0/states-10m.json';
+      const CA_GEO_URL = 'https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/test/geodata/files/CanadianProvincesAndTerritories.json';
+
+      const US_FIPS_META = {
+        '01': { code: 'AL', name: 'Alabama', type: 'State' },
+        '02': { code: 'AK', name: 'Alaska', type: 'State' },
+        '04': { code: 'AZ', name: 'Arizona', type: 'State' },
+        '05': { code: 'AR', name: 'Arkansas', type: 'State' },
+        '06': { code: 'CA', name: 'California', type: 'State' },
+        '08': { code: 'CO', name: 'Colorado', type: 'State' },
+        '09': { code: 'CT', name: 'Connecticut', type: 'State' },
+        '10': { code: 'DE', name: 'Delaware', type: 'State' },
+        '11': { code: 'DC', name: 'District of Columbia', type: 'Federal District' },
+        '12': { code: 'FL', name: 'Florida', type: 'State' },
+        '13': { code: 'GA', name: 'Georgia', type: 'State' },
+        '15': { code: 'HI', name: 'Hawaii', type: 'State' },
+        '16': { code: 'ID', name: 'Idaho', type: 'State' },
+        '17': { code: 'IL', name: 'Illinois', type: 'State' },
+        '18': { code: 'IN', name: 'Indiana', type: 'State' },
+        '19': { code: 'IA', name: 'Iowa', type: 'State' },
+        '20': { code: 'KS', name: 'Kansas', type: 'State' },
+        '21': { code: 'KY', name: 'Kentucky', type: 'State' },
+        '22': { code: 'LA', name: 'Louisiana', type: 'State' },
+        '23': { code: 'ME', name: 'Maine', type: 'State' },
+        '24': { code: 'MD', name: 'Maryland', type: 'State' },
+        '25': { code: 'MA', name: 'Massachusetts', type: 'State' },
+        '26': { code: 'MI', name: 'Michigan', type: 'State' },
+        '27': { code: 'MN', name: 'Minnesota', type: 'State' },
+        '28': { code: 'MS', name: 'Mississippi', type: 'State' },
+        '29': { code: 'MO', name: 'Missouri', type: 'State' },
+        '30': { code: 'MT', name: 'Montana', type: 'State' },
+        '31': { code: 'NE', name: 'Nebraska', type: 'State' },
+        '32': { code: 'NV', name: 'Nevada', type: 'State' },
+        '33': { code: 'NH', name: 'New Hampshire', type: 'State' },
+        '34': { code: 'NJ', name: 'New Jersey', type: 'State' },
+        '35': { code: 'NM', name: 'New Mexico', type: 'State' },
+        '36': { code: 'NY', name: 'New York', type: 'State' },
+        '37': { code: 'NC', name: 'North Carolina', type: 'State' },
+        '38': { code: 'ND', name: 'North Dakota', type: 'State' },
+        '39': { code: 'OH', name: 'Ohio', type: 'State' },
+        '40': { code: 'OK', name: 'Oklahoma', type: 'State' },
+        '41': { code: 'OR', name: 'Oregon', type: 'State' },
+        '42': { code: 'PA', name: 'Pennsylvania', type: 'State' },
+        '44': { code: 'RI', name: 'Rhode Island', type: 'State' },
+        '45': { code: 'SC', name: 'South Carolina', type: 'State' },
+        '46': { code: 'SD', name: 'South Dakota', type: 'State' },
+        '47': { code: 'TN', name: 'Tennessee', type: 'State' },
+        '48': { code: 'TX', name: 'Texas', type: 'State' },
+        '49': { code: 'UT', name: 'Utah', type: 'State' },
+        '50': { code: 'VT', name: 'Vermont', type: 'State' },
+        '51': { code: 'VA', name: 'Virginia', type: 'State' },
+        '53': { code: 'WA', name: 'Washington', type: 'State' },
+        '54': { code: 'WV', name: 'West Virginia', type: 'State' },
+        '55': { code: 'WI', name: 'Wisconsin', type: 'State' },
+        '56': { code: 'WY', name: 'Wyoming', type: 'State' },
+        '60': { code: 'AS', name: 'American Samoa', type: 'Territory' },
+        '66': { code: 'GU', name: 'Guam', type: 'Territory' },
+        '69': { code: 'MP', name: 'Northern Mariana Islands', type: 'Territory' },
+        '72': { code: 'PR', name: 'Puerto Rico', type: 'Territory' },
+        '78': { code: 'VI', name: 'U.S. Virgin Islands', type: 'Territory' }
+      };
+
+      const INSET_FIPS = ['15', '72', '78', '66', '69', '60'];
+
+      const CA_META = {
+        'Alberta': { code: 'AB', type: 'Province' },
+        'British Columbia': { code: 'BC', type: 'Province' },
+        'Manitoba': { code: 'MB', type: 'Province' },
+        'New Brunswick': { code: 'NB', type: 'Province' },
+        'Newfoundland and Labrador': { code: 'NL', type: 'Province' },
+        'Northwest Territories': { code: 'NT', type: 'Territory' },
+        'Nova Scotia': { code: 'NS', type: 'Province' },
+        'Nunavut': { code: 'NU', type: 'Territory' },
+        'Ontario': { code: 'ON', type: 'Province' },
+        'Prince Edward Island': { code: 'PE', type: 'Province' },
+        'Quebec': { code: 'QC', type: 'Province' },
+        'Saskatchewan': { code: 'SK', type: 'Province' },
+        'Yukon': { code: 'YT', type: 'Territory' }
+      };
+
+      const STATUS_META = {
+        active:       { label: 'Public PFML',           color: '#70A37F', textColor: '#ffffff' },
+        private_pfml: { label: 'Privately Funded PFML', color: '#F0544F', textColor: '#ffffff' },
+        upcoming:     { label: 'Upcoming PFML',         color: '#F5CB5C', textColor: '#0f172a' },
+        voluntary:    { label: 'Voluntary',             color: '#6279B8', textColor: '#ffffff' },
+        nuanced:      { label: 'Nuanced',               color: '#6D326D', textColor: '#ffffff' },
+        none:         { label: 'No PFML',               color: '#cbd5e1', textColor: '#0f172a' }
+      };
+
+      function buildDefaultData() {
+        const data = {};
+
+        Object.values(US_FIPS_META).forEach(m => {
+          data['US-' + m.code] = {
+            id: 'US-' + m.code,
+            code: m.code,
+            name: m.name,
+            country: 'US',
+            type: m.type,
+            hasPFML: false,
+            status: 'none',
+            coverageScope: 'full',
+            effectiveDate: '',
+            notes: ''
+          };
+        });
+
+        Object.entries(CA_META).forEach(([name, m]) => {
+          data['CA-' + m.code] = {
+            id: 'CA-' + m.code,
+            code: m.code,
+            name: name,
+            country: 'Canada',
+            type: m.type,
+            hasPFML: true,
+            status: 'active',
+            coverageScope: 'full',
+            effectiveDate: m.code === 'QC' ? '2006-01-01' : '1971-06-27',
+            notes: m.code === 'QC'
+              ? 'Quebec Parental Insurance Plan (QPIP) provides paid maternity, paternity, parental, and adoption benefits. Federal EI covers sickness and family caregiving. https://www.rqap.gouv.qc.ca/en'
+              : 'Covered by Canada Employment Insurance (EI) maternity, parental, sickness, and family caregiver benefits; job-protected leave is governed by provincial/territorial employment standards. https://www.canada.ca/en/services/benefits/ei/ei-maternity-parental.html'
+          };
+        });
+
+        const usOverrides = {
+          'US-CA': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2004-07-01', notes: 'California Paid Family Leave (PFL) provides 8 weeks of family leave (70%-90% wage replacement; $1,765/wk cap in 2026). https://edd.ca.gov/en/disability/paid-family-leave/' },
+          'US-NJ': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2009-06-30', notes: 'New Jersey Family Leave Insurance (FLI) provides up to 12 weeks at 85% wage replacement ($1,119/wk cap in 2026). https://www.nj.gov/labor/myleavebenefits/' },
+          'US-RI': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2014-01-01', notes: 'Rhode Island Temporary Caregiver Insurance (TCI) & TDI program. https://dlt.ri.gov/individuals/temporary-disability-caregiver-insurance' },
+          'US-NY': { hasPFML: true, status: 'private_pfml', coverageScope: 'full', effectiveDate: '2018-01-01', notes: 'New York Paid Family Leave (PFL) provides up to 12 weeks at 67% AWW ($1,228.53/wk cap in 2026), funded via private/employer-arranged insurance. https://paidfamilyleave.ny.gov/' },
+          'US-WA': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2020-01-01', notes: 'Washington Paid Family & Medical Leave: 12 weeks family or medical (up to 16 combined; 18 with pregnancy complications). https://paidleave.wa.gov/' },
+          'US-DC': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2020-07-01', notes: 'DC Universal Paid Leave: 12 weeks parental, 10 weeks medical, 6 weeks family caregiving, 2 weeks prenatal. https://does.dc.gov/page/dc-paid-family-leave' },
+          'US-MA': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2021-01-01', notes: 'Massachusetts PFML provides up to 26 combined weeks of paid family and medical leave. https://www.mass.gov/orgs/department-of-family-and-medical-leave' },
+          'US-CT': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2022-01-01', notes: 'Connecticut Paid Leave provides up to 12 weeks (+2 weeks pregnancy incapacity). https://ctpaidleave.org/' },
+          'US-OR': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2023-09-03', notes: 'Paid Leave Oregon provides 12 weeks (+2 weeks pregnancy). https://paidleave.oregon.gov/' },
+          'US-CO': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2024-01-01', notes: 'Colorado FAMLI provides 12 weeks (+4 weeks pregnancy complications, +12 weeks NICU leave starting 2026). https://famli.colorado.gov/' },
+          'US-DE': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2026-01-01', notes: 'Delaware Paid Leave began paying benefits Jan 1, 2026 (up to 12 weeks parental, $900/wk cap). https://labor.delaware.gov/divisions/paid-leave/' },
+          'US-MN': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2026-01-01', notes: 'Minnesota Paid Leave began paying benefits Jan 1, 2026 using a 3-tier formula capped at SAWW. https://paidleave.mn.gov/' },
+          'US-ME': { hasPFML: true, status: 'active', coverageScope: 'full', effectiveDate: '2026-05-01', notes: 'Maine PFML began paying benefits May 1, 2026 (up to 12 weeks). https://www.maine.gov/paidleave/' },
+          'US-MD': { hasPFML: true, status: 'upcoming', coverageScope: 'full', effectiveDate: '2028-01-03', notes: 'Maryland FAMLI: payroll contributions begin Jan 1, 2027; benefit payments begin Jan 3, 2028. https://paidleave.maryland.gov/' },
+          'US-VA': { hasPFML: true, status: 'upcoming', coverageScope: 'full', effectiveDate: '2028-12-01', notes: 'Virginia PFML (enacted Apr 22, 2026): contributions begin Apr 1, 2028; benefits begin Dec 1, 2028. https://www.vec.virginia.gov/' },
+          'US-PA': { hasPFML: true, status: 'upcoming', coverageScope: 'partial', effectiveDate: '2027-10-19', notes: 'Partial (Allegheny County only): upcoming employer-paid parental leave mandate (12 weeks at 100% pay up to $4,200/wk for employers with 15+ employees; signed Oct 22, 2026, compliance expected Oct 2027). No statewide PA program yet; to be marked Nuanced in the future.' },
+          'US-NH': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '2023-01-01', notes: 'Voluntary state-sponsored NH Paid Family and Medical Leave plan. https://www.paidfamilymedicalleave.nh.gov/' },
+          'US-VT': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '2025-07-01', notes: 'VT FMLI is a state-sponsored VT Family and Medical Leave Insurance plan (https://dfr.vermont.gov/), administered by The Hartford (https://www.thehartford.com/paid-family-medical-leave/vt).' },
+          'US-TX': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '', notes: 'Voluntary paid family leave via private insurance.' },
+          'US-AR': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '', notes: 'Voluntary paid family leave via private insurance.' },
+          'US-AL': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '', notes: 'Voluntary paid family leave via private insurance.' },
+          'US-FL': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '', notes: 'Voluntary paid family leave via private insurance.' },
+          'US-SC': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '', notes: 'Voluntary paid family leave via private insurance.' },
+          'US-KY': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '', notes: 'Voluntary paid family leave via private insurance.' },
+          'US-TN': { hasPFML: true, status: 'voluntary', coverageScope: 'full', effectiveDate: '', notes: 'Voluntary paid family leave via private insurance.' },
+          'US-PR': { hasPFML: true, status: 'nuanced', coverageScope: 'full', effectiveDate: '', notes: 'Employer-paid maternity leave mandate & SINOT non-occupational disability insurance.' },
+          'US-HI': { hasPFML: true, status: 'nuanced', coverageScope: 'full', effectiveDate: '', notes: 'Hawaii Temporary Disability Insurance (TDI) covers own medical/pregnancy disability, but does not provide general paid family caregiving leave. https://labor.hawaii.gov/dcd/' }
+        };
+
+        Object.entries(usOverrides).forEach(([k, v]) => {
+          if (data[k]) Object.assign(data[k], v);
+        });
+
+        return data;
+      }
+
+      let stateData = loadStateData();
+      let activeFilter = 'all';
+      let currentEditId = null;
+      let modalStatus = 'none';
+      let modalScope = 'full';
+      let zoomBehavior = null;
+      let mapSvgSelection = null;
+
+      function loadStateData() {
+        const defaults = buildDefaultData();
+        if (!IS_EDIT_MODE) return defaults;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaults;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            const merged = { ...defaults };
+            Object.keys(parsed).forEach(k => {
+              if (merged[k] && typeof parsed[k] === 'object') {
+                const rawSt = (parsed[k].status === 'voluntary_state' || parsed[k].status === 'voluntary_private') ? 'voluntary' : (parsed[k].status === 'employer_funded' ? 'nuanced' : parsed[k].status);
+                const st = STATUS_META[rawSt] ? rawSt : merged[k].status;
+                merged[k] = {
+                  ...merged[k],
+                  hasPFML: st !== 'none',
+                  status: st,
+                  coverageScope: parsed[k].coverageScope === 'partial' ? 'partial' : 'full',
+                  effectiveDate: typeof parsed[k].effectiveDate === 'string' ? parsed[k].effectiveDate : '',
+                  notes: typeof parsed[k].notes === 'string' ? parsed[k].notes : ''
+                };
+              }
+            });
+            return merged;
+          }
+        } catch (e) {
+          // Ignore storage access errors in restricted environments
+        }
+        return defaults;
+      }
+
+      function persistStateData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(stateData));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      function getStatusCategory(record) {
+        if (!record) return 'none';
+        if (record.status && STATUS_META[record.status]) return record.status;
+        return record.hasPFML ? 'active' : 'none';
+      }
+
+      function getFillColor(record) {
+        const cat = getStatusCategory(record);
+        if (record && record.coverageScope === 'partial' && cat !== 'none') {
+          return `url(#stripe-${cat})`;
+        }
+        return (STATUS_META[cat] || STATUS_META.none).color;
+      }
+
+      function ensureStripePatterns(svgSel) {
+        let defs = svgSel.select('defs');
+        if (defs.empty()) defs = svgSel.append('defs');
+        Object.entries(STATUS_META).forEach(([key, meta]) => {
+          const pid = `stripe-${key}`;
+          if (defs.select(`#${pid}`).empty()) {
+            const pat = defs.append('pattern')
+              .attr('id', pid)
+              .attr('width', 8)
+              .attr('height', 8)
+              .attr('patternUnits', 'userSpaceOnUse')
+              .attr('patternTransform', 'rotate(45)');
+            pat.append('rect').attr('width', 8).attr('height', 8).attr('fill', '#cbd5e1');
+            pat.append('rect').attr('width', 4).attr('height', 8).attr('fill', meta.color);
+          }
+        });
+      }
+
+      function matchesFilter(record) {
+        if (activeFilter === 'all') return true;
+        return getStatusCategory(record) === activeFilter;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function linkifyText(text) {
+        if (!text || !text.trim()) {
+          return '<span class="text-slate-400 italic">No notes yet.</span>';
+        }
+        const escaped = escapeHtml(text);
+        const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
+        return escaped.replace(urlRegex, function (rawUrl) {
+          let cleanUrl = rawUrl;
+          let trailing = '';
+          while (/[.,;:!?)]$/.test(cleanUrl)) {
+            if (cleanUrl.endsWith(')') && (cleanUrl.match(/\(/g) || []).length >= (cleanUrl.match(/\)/g) || []).length) {
+              break;
+            }
+            trailing = cleanUrl.slice(-1) + trailing;
+            cleanUrl = cleanUrl.slice(0, -1);
+          }
+          return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline hover:text-blue-800 break-all">${cleanUrl}</a>${trailing}`;
+        });
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.add('hidden'), 2600);
+      }
+
+      function updateCounts() {
+        const records = Object.values(stateData);
+        const counts = { active: 0, private_pfml: 0, upcoming: 0, voluntary: 0, nuanced: 0, none: 0 };
+        records.forEach(r => {
+          const c = getStatusCategory(r);
+          if (counts[c] !== undefined) counts[c]++;
+        });
+        document.getElementById('countAll').textContent = records.length;
+        document.getElementById('countActive').textContent = counts.active;
+        document.getElementById('countPrivatePfml').textContent = counts.private_pfml;
+        document.getElementById('countUpcoming').textContent = counts.upcoming;
+        document.getElementById('countVoluntary').textContent = counts.voluntary;
+        document.getElementById('countNuanced').textContent = counts.nuanced;
+        document.getElementById('countNone').textContent = counts.none;
+      }
+
+      function updateMapColors() {
+        d3.selectAll('.jurisdiction-path').each(function () {
+          const id = this.getAttribute('data-id');
+          const rec = stateData[id];
+          d3.select(this)
+            .attr('fill', getFillColor(rec))
+            .classed('jurisdiction-dimmed', !matchesFilter(rec));
+        });
+
+        const dcRec = stateData['US-DC'];
+        const dcCircle = document.getElementById('dcCalloutCircle');
+        if (dcCircle) {
+          dcCircle.setAttribute('fill', getFillColor(dcRec));
+          dcCircle.style.opacity = matchesFilter(dcRec) ? '1' : '0.25';
+        }
+
+        document.querySelectorAll('.inset-card').forEach(card => {
+          const id = card.getAttribute('data-id');
+          const rec = stateData[id];
+          const badge = card.querySelector('.inset-status-dot');
+          if (badge) {
+            const cat = getStatusCategory(rec);
+            const meta = STATUS_META[cat] || STATUS_META.none;
+            badge.className = 'inset-status-dot w-2.5 h-2.5 rounded-full';
+            badge.style.backgroundColor = meta.color;
+          }
+          card.style.opacity = matchesFilter(rec) ? '1' : '0.35';
+        });
+
+        updateCounts();
+      }
+
+      function showTooltip(event, id) {
+        const rec = stateData[id];
+        if (!rec) return;
+        const tt = document.getElementById('tooltip');
+        const cat = getStatusCategory(rec);
+        const meta = STATUS_META[cat] || STATUS_META.none;
+
+        document.getElementById('ttName').textContent = `${rec.name} (${rec.code})`;
+        const badge = document.getElementById('ttBadge');
+        badge.textContent = rec.coverageScope === 'partial' && cat !== 'none'
+          ? `${meta.label} (Partial)`
+          : meta.label;
+        badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold';
+        badge.style.backgroundColor = meta.color;
+        badge.style.color = meta.textColor;
+
+        const scopePart = rec.coverageScope === 'partial' ? 'Partial (County/Local)' : 'Full';
+        const datePart = rec.effectiveDate
+          ? (cat === 'upcoming' ? `Expected: ${rec.effectiveDate}` : `Effective: ${rec.effectiveDate}`)
+          : 'No effective date set';
+        document.getElementById('ttMeta').textContent = `${rec.country} • ${rec.type} • ${scopePart} • ${datePart}`;
+        document.getElementById('ttNote').textContent = rec.notes ? rec.notes : (IS_EDIT_MODE ? 'Click to add notes...' : 'No notes recorded.');
+
+        tt.classList.remove('hidden');
+        moveTooltip(event);
+      }
+
+      function moveTooltip(event) {
+        const tt = document.getElementById('tooltip');
+        const pad = 14;
+        let x = event.clientX + pad;
+        let y = event.clientY + pad;
+        const rect = tt.getBoundingClientRect();
+        if (x + rect.width > window.innerWidth - 10) x = event.clientX - rect.width - pad;
+        if (y + rect.height > window.innerHeight - 10) y = event.clientY - rect.height - pad;
+        tt.style.left = `${x}px`;
+        tt.style.top = `${y}px`;
+      }
+
+      function hideTooltip() {
+        document.getElementById('tooltip').classList.add('hidden');
+      }
+
+      function renderToggleUI() {
+        document.querySelectorAll('.status-opt-btn').forEach(btn => {
+          const opt = btn.getAttribute('data-status-opt');
+          const selected = opt === modalStatus;
+          btn.className = selected
+            ? 'status-opt-btn px-2.5 py-2 text-xs font-semibold rounded-lg border-2 border-slate-900 bg-slate-900/5 text-slate-900 text-left flex items-center gap-2 transition'
+            : 'status-opt-btn px-2.5 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-left flex items-center gap-2 transition';
+        });
+
+        const fullBtn = document.getElementById('scopeFullBtn');
+        const partialBtn = document.getElementById('scopePartialBtn');
+        if (modalScope === 'partial') {
+          fullBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+          partialBtn.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm font-semibold transition';
+        } else {
+          fullBtn.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm font-semibold transition';
+          partialBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+        }
+      }
+
+      function openEditorModal(id) {
+        const rec = stateData[id];
+        if (!rec) return;
+        currentEditId = id;
+        modalStatus = getStatusCategory(rec);
+        modalScope = rec.coverageScope === 'partial' ? 'partial' : 'full';
+
+        document.getElementById('modalTitle').textContent = rec.name;
+        document.getElementById('modalCodeBadge').textContent = rec.code;
+        document.getElementById('modalSubtitle').textContent = `${rec.country} • ${rec.type}`;
+
+        const roBody = document.getElementById('modalReadOnlyBody');
+        const editBody = document.getElementById('modalEditBody');
+        const saveBtn = document.getElementById('saveModalBtn');
+        const cancelBtn = document.getElementById('cancelModalBtn');
+
+        if (IS_EDIT_MODE) {
+          roBody.classList.add('hidden');
+          editBody.classList.remove('hidden');
+          saveBtn.classList.remove('hidden');
+          cancelBtn.textContent = 'Cancel';
+          document.getElementById('effectiveDateInput').value = rec.effectiveDate || '';
+          document.getElementById('notesTextarea').value = rec.notes || '';
+          document.getElementById('notesLinkPreview').innerHTML = linkifyText(rec.notes || '');
+          renderToggleUI();
+        } else {
+          roBody.classList.remove('hidden');
+          editBody.classList.add('hidden');
+          saveBtn.classList.add('hidden');
+          cancelBtn.textContent = 'Close';
+
+          const meta = STATUS_META[modalStatus] || STATUS_META.none;
+          const roStatus = document.getElementById('roStatusBadge');
+          roStatus.textContent = meta.label;
+          roStatus.style.backgroundColor = meta.color;
+          roStatus.style.color = meta.textColor;
+
+          const roScope = document.getElementById('roScopeBadge');
+          roScope.textContent = modalScope === 'partial' ? 'Partial (County / Local)' : 'Full (Statewide / Territory)';
+
+          const roDate = document.getElementById('roDateBadge');
+          if (rec.effectiveDate) {
+            roDate.classList.remove('hidden');
+            roDate.textContent = (modalStatus === 'upcoming' ? 'Expected: ' : 'Effective: ') + rec.effectiveDate;
+          } else {
+            roDate.classList.add('hidden');
+          }
+
+          document.getElementById('roNotesContent').innerHTML = linkifyText(rec.notes || '');
+        }
+
+        const modal = document.getElementById('editorModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeEditorModal() {
+        const modal = document.getElementById('editorModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        currentEditId = null;
+      }
+
+      function saveEditorModal() {
+        if (!currentEditId || !stateData[currentEditId]) return;
+        stateData[currentEditId].status = modalStatus;
+        stateData[currentEditId].hasPFML = modalStatus !== 'none';
+        stateData[currentEditId].coverageScope = modalScope;
+        stateData[currentEditId].effectiveDate = document.getElementById('effectiveDateInput').value.trim();
+        stateData[currentEditId].notes = document.getElementById('notesTextarea').value;
+
+        persistStateData();
+        updateMapColors();
+        showToast(`Saved ${stateData[currentEditId].name}`);
+        closeEditorModal();
+      }
+
+      async function initMap() {
+        const statusEl = document.getElementById('mapStatus');
+        const svgEl = document.getElementById('mapSvg');
+
+        try {
+          const [usTopo, caGeo] = await Promise.all([
+            d3.json(US_TOPO_URL),
+            d3.json(CA_GEO_URL)
+          ]);
+
+          const usAllFeatures = topojson.feature(usTopo, usTopo.objects.states).features;
+          const usMainFeatures = [];
+          const usInsetFeatures = [];
+
+          usAllFeatures.forEach(f => {
+            const fips = String(f.id).padStart(2, '0');
+            const meta = US_FIPS_META[fips];
+            if (!meta) return;
+            f.properties = f.properties || {};
+            f.properties._id = 'US-' + meta.code;
+            f.properties._fips = fips;
+            if (INSET_FIPS.includes(fips)) {
+              usInsetFeatures.push(f);
+            } else {
+              usMainFeatures.push(f);
+            }
+          });
+
+          function fixPolygonRings(rings) {
+            return rings.map((ring, idx) => {
+              const area = d3.geoArea({ type: 'Polygon', coordinates: [ring] });
+              const isOuter = idx === 0;
+              if ((isOuter && area > 2 * Math.PI) || (!isOuter && area < 2 * Math.PI)) {
+                return ring.slice().reverse();
+              }
+              return ring;
+            });
+          }
+
+          function fixFeatureWinding(feature) {
+            if (!feature || !feature.geometry) return feature;
+            const g = feature.geometry;
+            if (g.type === 'Polygon') {
+              g.coordinates = fixPolygonRings(g.coordinates);
+            } else if (g.type === 'MultiPolygon') {
+              g.coordinates = g.coordinates.map(poly => fixPolygonRings(poly));
+            }
+            return feature;
+          }
+
+          usMainFeatures.forEach(fixFeatureWinding);
+          usInsetFeatures.forEach(fixFeatureWinding);
+
+          const caFeatures = (caGeo.features || []).map(f => {
+            const p = f.properties || {};
+            const name = p.nameEnglish || p.PRENAME || p.name || p.NAME || '';
+            const meta = CA_META[name];
+            if (!meta) return null;
+            f.properties._id = 'CA-' + meta.code;
+            return fixFeatureWinding(f);
+          }).filter(Boolean);
+
+          const mainCollection = {
+            type: 'FeatureCollection',
+            features: [...usMainFeatures, ...caFeatures]
+          };
+
+          const projection = d3.geoConicEqualArea()
+            .parallels([38, 62])
+            .rotate([96, 0])
+            .fitExtent([[24, 18], [1076, 662]], mainCollection);
+
+          const pathGen = d3.geoPath().projection(projection);
+
+          mapSvgSelection = d3.select('#mapSvg');
+          ensureStripePatterns(mapSvgSelection);
+          const g = mapSvgSelection.append('g').attr('id', 'mapLayer');
+
+          g.selectAll('path')
+            .data(mainCollection.features)
+            .join('path')
+            .attr('d', pathGen)
+            .attr('data-id', d => d.properties._id)
+            .attr('class', 'jurisdiction-path')
+            .attr('stroke', '#ffffff')
+            .attr('stroke-width', 0.85)
+            .attr('stroke-linejoin', 'round')
+            .on('mouseenter', (event, d) => showTooltip(event, d.properties._id))
+            .on('mousemove', moveTooltip)
+            .on('mouseleave', hideTooltip)
+            .on('click', (event, d) => {
+              hideTooltip();
+              openEditorModal(d.properties._id);
+            });
+
+          // Enlarged interactive D.C. callout
+          const dcCoords = projection([-77.0369, 38.9072]);
+          if (dcCoords) {
+            const calloutX = dcCoords[0] + 44;
+            const calloutY = dcCoords[1] + 18;
+            const dcGroup = g.append('g')
+              .attr('class', 'dc-callout')
+              .on('mouseenter', (event) => showTooltip(event, 'US-DC'))
+              .on('mousemove', moveTooltip)
+              .on('mouseleave', hideTooltip)
+              .on('click', () => {
+                hideTooltip();
+                openEditorModal('US-DC');
+              });
+
+            dcGroup.append('line')
+              .attr('x1', dcCoords[0])
+              .attr('y1', dcCoords[1])
+              .attr('x2', calloutX)
+              .attr('y2', calloutY)
+              .attr('stroke', '#475569')
+              .attr('stroke-width', 1.2)
+              .attr('stroke-dasharray', '2,2');
+
+            dcGroup.append('circle')
+              .attr('id', 'dcCalloutCircle')
+              .attr('cx', calloutX)
+              .attr('cy', calloutY)
+              .attr('r', 11)
+              .attr('stroke', '#ffffff')
+              .attr('stroke-width', 1.5);
+
+            dcGroup.append('text')
+              .attr('x', calloutX)
+              .attr('y', calloutY + 3.5)
+              .attr('text-anchor', 'middle')
+              .attr('font-size', '8.5px')
+              .attr('font-weight', '700')
+              .attr('fill', '#0f172a')
+              .text('DC');
+          }
+
+          zoomBehavior = d3.zoom()
+            .scaleExtent([1, 8])
+            .on('zoom', (event) => {
+              g.attr('transform', event.transform);
+            });
+
+          mapSvgSelection.call(zoomBehavior);
+
+          // Render Hawaii & US Territories Insets
+          const insetsGrid = document.getElementById('insetsGrid');
+          insetsGrid.innerHTML = '';
+
+          INSET_FIPS.forEach(fips => {
+            const feature = usInsetFeatures.find(f => f.properties._fips === fips);
+            const meta = US_FIPS_META[fips];
+            const id = 'US-' + meta.code;
+
+            const card = document.createElement('div');
+            card.className = 'inset-card bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm hover:border-slate-400 cursor-pointer transition flex flex-col justify-between';
+            card.setAttribute('data-id', id);
+
+            const header = document.createElement('div');
+            header.className = 'flex items-center justify-between gap-1 mb-1';
+            header.innerHTML = `
+              <span class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(meta.name)}</span>
+              <span class="inset-status-dot w-2.5 h-2.5 rounded-full shrink-0 bg-slate-300"></span>
+            `;
+            card.appendChild(header);
+
+            const miniSvg = d3.select(card)
+              .append('svg')
+              .attr('viewBox', '0 0 120 72')
+              .attr('class', 'w-full h-16 bg-sky-50/50 rounded-lg');
+            ensureStripePatterns(miniSvg);
+
+            if (feature) {
+              const insetProj = d3.geoMercator().fitExtent([[8, 6], [112, 66]], feature);
+              const insetPath = d3.geoPath().projection(insetProj);
+              miniSvg.append('path')
+                .datum(feature)
+                .attr('d', insetPath)
+                .attr('data-id', id)
+                .attr('class', 'jurisdiction-path')
+                .attr('stroke', '#ffffff')
+                .attr('stroke-width', 0.8);
+            }
+
+            card.addEventListener('mouseenter', (e) => showTooltip(e, id));
+            card.addEventListener('mousemove', moveTooltip);
+            card.addEventListener('mouseleave', hideTooltip);
+            card.addEventListener('click', () => {
+              hideTooltip();
+              openEditorModal(id);
+            });
+
+            insetsGrid.appendChild(card);
+          });
+
+          statusEl.classList.add('hidden');
+          svgEl.classList.remove('hidden');
+          updateMapColors();
+        } catch (err) {
+          renderFallbackTileMap(statusEl, svgEl);
+        }
+      }
+
+      // Zoom buttons
+      document.getElementById('zoomInBtn').addEventListener('click', () => {
+        if (mapSvgSelection && zoomBehavior) mapSvgSelection.transition().duration(250).call(zoomBehavior.scaleBy, 1.5);
+      });
+      document.getElementById('zoomOutBtn').addEventListener('click', () => {
+        if (mapSvgSelection && zoomBehavior) mapSvgSelection.transition().duration(250).call(zoomBehavior.scaleBy, 0.67);
+      });
+      document.getElementById('zoomResetBtn').addEventListener('click', () => {
+        if (mapSvgSelection && zoomBehavior) mapSvgSelection.transition().duration(300).call(zoomBehavior.transform, d3.zoomIdentity);
+      });
+
+      // Filter pills
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.filter-pill').forEach(p => {
+            const isActive = p === btn;
+            p.className = isActive
+              ? 'filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-900 text-white transition'
+              : 'filter-pill px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+          });
+          updateMapColors();
+        });
+      });
+
+      // Search jump dropdown
+      const searchInput = document.getElementById('searchInput');
+      const searchDropdown = document.getElementById('searchDropdown');
+      const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+      function renderSearchResults(q) {
+        const query = q.trim().toLowerCase();
+        if (!query) {
+          searchDropdown.classList.add('hidden');
+          clearSearchBtn.classList.add('hidden');
+          return;
+        }
+        clearSearchBtn.classList.remove('hidden');
+        const matches = Object.values(stateData)
+          .filter(r => r.name.toLowerCase().includes(query) || r.code.toLowerCase() === query)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .slice(0, 12);
+
+        if (matches.length === 0) {
+          searchDropdown.innerHTML = '<div class="px-3 py-2 text-xs text-slate-500">No matching state, province, or territory</div>';
+        } else {
+          searchDropdown.innerHTML = matches.map(r => {
+            const cat = getStatusCategory(r);
+            const dotColor = (STATUS_META[cat] || STATUS_META.none).color;
+            return `
+              <button type="button" data-jump-id="${r.id}" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 flex items-center justify-between gap-2 border-b border-slate-100 last:border-0">
+                <span class="font-medium text-slate-800">${escapeHtml(r.name)} (${escapeHtml(r.code)})</span>
+                <span class="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                  <span class="w-2 h-2 rounded-full" style="background-color: ${dotColor};"></span>
+                  ${escapeHtml(r.country)}
+                </span>
+              </button>
+            `;
+          }).join('');
+        }
+        searchDropdown.classList.remove('hidden');
+      }
+
+      searchInput.addEventListener('input', (e) => renderSearchResults(e.target.value));
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        renderSearchResults('');
+      });
+      searchDropdown.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-jump-id]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-jump-id');
+        searchDropdown.classList.add('hidden');
+        openEditorModal(id);
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#searchInput') && !e.target.closest('#searchDropdown')) {
+          searchDropdown.classList.add('hidden');
+        }
+      });
+
+      // Editor modal listeners
+      document.querySelectorAll('.status-opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          modalStatus = btn.getAttribute('data-status-opt');
+          renderToggleUI();
+        });
+      });
+      document.getElementById('scopeFullBtn').addEventListener('click', () => {
+        modalScope = 'full';
+        renderToggleUI();
+      });
+      document.getElementById('scopePartialBtn').addEventListener('click', () => {
+        modalScope = 'partial';
+        renderToggleUI();
+      });
+      document.getElementById('clearDateBtn').addEventListener('click', () => {
+        document.getElementById('effectiveDateInput').value = '';
+        renderToggleUI();
+      });
+      document.getElementById('notesTextarea').addEventListener('input', (e) => {
+        document.getElementById('notesLinkPreview').innerHTML = linkifyText(e.target.value);
+      });
+      document.getElementById('saveModalBtn').addEventListener('click', saveEditorModal);
+      document.getElementById('cancelModalBtn').addEventListener('click', closeEditorModal);
+      document.getElementById('closeModalBtn').addEventListener('click', closeEditorModal);
+
+      // Export JSON
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(stateData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'pfml-states-notes.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Exported pfml-states-notes.json');
+      });
+
+      // Import JSON
+      document.getElementById('inputImportJson').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON structure');
+            let updatedCount = 0;
+            Object.keys(parsed).forEach(k => {
+              if (stateData[k] && typeof parsed[k] === 'object') {
+                const rawSt = (parsed[k].status === 'voluntary_state' || parsed[k].status === 'voluntary_private') ? 'voluntary' : (parsed[k].status === 'employer_funded' ? 'nuanced' : parsed[k].status);
+                const st = STATUS_META[rawSt] ? rawSt : (parsed[k].hasPFML ? 'active' : 'none');
+                stateData[k].status = st;
+                stateData[k].hasPFML = st !== 'none';
+                stateData[k].coverageScope = parsed[k].coverageScope === 'partial' ? 'partial' : 'full';
+                stateData[k].effectiveDate = typeof parsed[k].effectiveDate === 'string' ? parsed[k].effectiveDate : '';
+                stateData[k].notes = typeof parsed[k].notes === 'string' ? parsed[k].notes : '';
+                updatedCount++;
+              }
+            });
+            persistStateData();
+            updateMapColors();
+            showToast(`Imported ${updatedCount} jurisdictions from JSON`);
+          } catch (err) {
+            showToast('Failed to import JSON: invalid format');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // View JSON modal
+      document.getElementById('btnViewJson').addEventListener('click', () => {
+        document.getElementById('jsonPre').textContent = JSON.stringify(stateData, null, 2);
+        const jm = document.getElementById('jsonModal');
+        jm.classList.remove('hidden');
+        jm.classList.add('flex');
+      });
+      document.getElementById('closeJsonModalBtn').addEventListener('click', () => {
+        const jm = document.getElementById('jsonModal');
+        jm.classList.add('hidden');
+        jm.classList.remove('flex');
+      });
+      document.getElementById('copyJsonBtn').addEventListener('click', async () => {
+        const text = JSON.stringify(stateData, null, 2);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            throw new Error('fallback');
+          }
+          showToast('JSON copied to clipboard');
+        } catch (err) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast('JSON copied to clipboard');
+        }
+      });
+
+      // Reset Defaults modal
+      document.getElementById('btnResetDefaults').addEventListener('click', () => {
+        const rm = document.getElementById('confirmResetModal');
+        rm.classList.remove('hidden');
+        rm.classList.add('flex');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        const rm = document.getElementById('confirmResetModal');
+        rm.classList.add('hidden');
+        rm.classList.remove('flex');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        stateData = buildDefaultData();
+        persistStateData();
+        updateMapColors();
+        const rm = document.getElementById('confirmResetModal');
+        rm.classList.add('hidden');
+        rm.classList.remove('flex');
+        showToast('Reset to 2026 default data');
+      });
+
+      // Close modals on Escape
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeEditorModal();
+          document.getElementById('jsonModal').classList.add('hidden');
+          document.getElementById('jsonModal').classList.remove('flex');
+          document.getElementById('confirmResetModal').classList.add('hidden');
+          document.getElementById('confirmResetModal').classList.remove('flex');
+        }
+      });
+
+      function renderFallbackTileMap(statusEl, svgEl) {
+        const tileLayout = [
+          // Canada (rows 0-2)
+          ['CA-YT',0,0],['CA-NT',1,0],['CA-NU',2,0],['CA-NL',9,0],
+          ['CA-BC',0,1],['CA-AB',1,1],['CA-SK',2,1],['CA-MB',3,1],['CA-ON',5,1],['CA-QC',7,1],['CA-NB',8,1],['CA-PE',9,1],['CA-NS',10,1],
+          // US (rows 3-9)
+          ['US-AK',0,2.5],['US-ME',11,2.5],
+          ['US-WA',1,3.5],['US-MT',2,3.5],['US-ND',3,3.5],['US-MN',4,3.5],['US-WI',5,3.5],['US-MI',7,3.5],['US-VT',9,3.5],['US-NH',10,3.5],
+          ['US-OR',1,4.5],['US-ID',2,4.5],['US-WY',3,4.5],['US-SD',4,4.5],['US-IA',5,4.5],['US-IL',6,4.5],['US-IN',7,4.5],['US-OH',8,4.5],['US-NY',9,4.5],['US-MA',10,4.5],['US-RI',11,4.5],
+          ['US-CA',1,5.5],['US-NV',2,5.5],['US-UT',3,5.5],['US-CO',4,5.5],['US-NE',5,5.5],['US-MO',6,5.5],['US-KY',7,5.5],['US-WV',8,5.5],['US-PA',9,5.5],['US-NJ',10,5.5],['US-CT',11,5.5],
+          ['US-AZ',2,6.5],['US-NM',3,6.5],['US-KS',4,6.5],['US-AR',5,6.5],['US-TN',6,6.5],['US-VA',7,6.5],['US-MD',8,6.5],['US-DE',9,6.5],['US-DC',10,6.5],
+          ['US-OK',4,7.5],['US-LA',5,7.5],['US-MS',6,7.5],['US-AL',7,7.5],['US-GA',8,7.5],['US-NC',9,7.5],['US-SC',10,7.5],
+          ['US-HI',0,8.5],['US-TX',4,8.5],['US-FL',9,8.5],
+          ['US-PR',7,9.5],['US-VI',8,9.5],['US-GU',9,9.5],['US-MP',10,9.5],['US-AS',11,9.5]
+        ];
+        const svg = d3.select('#mapSvg');
+        svg.selectAll('*').remove();
+        ensureStripePatterns(svg);
+        const g = svg.append('g').attr('transform', 'translate(130, 35)');
+        const size = 56, gap = 6;
+        tileLayout.forEach(([id, col, row]) => {
+          const rec = stateData[id];
+          if (!rec) return;
+          const x = col * (size + gap);
+          const y = row * (size + gap);
+          const cell = g.append('g')
+            .style('cursor', 'pointer')
+            .on('mouseenter', (e) => showTooltip(e, id))
+            .on('mousemove', moveTooltip)
+            .on('mouseleave', hideTooltip)
+            .on('click', () => { hideTooltip(); openEditorModal(id); });
+          cell.append('rect')
+            .attr('x', x).attr('y', y).attr('width', size).attr('height', size).attr('rx', 8)
+            .attr('data-id', id)
+            .attr('class', 'jurisdiction-path')
+            .attr('stroke', '#ffffff').attr('stroke-width', 1.5);
+          cell.append('text')
+            .attr('x', x + size / 2).attr('y', y + size / 2 + 4)
+            .attr('text-anchor', 'middle').attr('font-size', '12px').attr('font-weight', '700')
+            .attr('fill', '#0f172a').style('pointer-events', 'none')
+            .text(rec.code);
+        });
+        statusEl.classList.add('hidden');
+        svgEl.classList.remove('hidden');
+        updateMapColors();
+      }
+
+      if (IS_EDIT_MODE) {
+        const tb = document.getElementById('editorToolbar');
+        tb.classList.remove('hidden');
+        tb.classList.add('flex');
+        document.getElementById('headerSubtitle').textContent = 'Click any state, province, DC, or territory to edit status, effective date & notes (saved locally as JSON)';
+        document.getElementById('insetHint').textContent = 'Hover or click any inset to edit';
+      }
+      function updateLastModifiedDate() {
+        const el = document.getElementById('lastUpdatedDate');
+        if (!el || !document.lastModified) return;
+        const parsed = new Date(document.lastModified);
+        if (!isNaN(parsed.getTime()) && window.location.protocol !== 'about:') {
+          el.textContent = parsed.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        }
+      }
+
+      async function loadExternalJson() {
+        if (IS_EDIT_MODE) return;
+        try {
+          const res = await fetch('./pfml-states-notes.json', { cache: 'no-cache' });
+          if (!res.ok) return;
+          const parsed = await res.json();
+          if (parsed && typeof parsed === 'object') {
+            Object.keys(parsed).forEach(k => {
+              if (stateData[k] && typeof parsed[k] === 'object') {
+                const rawSt = (parsed[k].status === 'voluntary_state' || parsed[k].status === 'voluntary_private') ? 'voluntary' : (parsed[k].status === 'employer_funded' ? 'nuanced' : parsed[k].status);
+                const st = STATUS_META[rawSt] ? rawSt : (parsed[k].hasPFML ? 'active' : 'none');
+                stateData[k].status = st;
+                stateData[k].hasPFML = st !== 'none';
+                stateData[k].coverageScope = parsed[k].coverageScope === 'partial' ? 'partial' : 'full';
+                stateData[k].effectiveDate = typeof parsed[k].effectiveDate === 'string' ? parsed[k].effectiveDate : '';
+                stateData[k].notes = typeof parsed[k].notes === 'string' ? parsed[k].notes : '';
+              }
+            });
+            updateMapColors();
+          }
+        } catch (e) {
+          // Keep built-in fallback data when local JSON file is unavailable
+        }
+      }
+
+      updateLastModifiedDate();
+      updateCounts();
+      loadExternalJson();
+      initMap();
+    })();
+  </script>
+</body>
+</html>
