@@ -76,6 +76,9 @@ title: "Resumé"
 ***
 
 # Operation {#Operation}
+**Gemini**
+- Vibe coding data visualization tools, such as this [interactive map of paid family and medical leave in the USA and Canada](https://nmarshall-pgh.github.io/pfml/).
+
 **Inkscape**
 - Particular skills with trace bitmap to create functional digital signatures and printable versions of ink drawings.
 
