@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catholic Dioceses of the World — Interactive Map</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 sm:px-6">
+    <div class="w-full mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-[#9F106A]/10 border border-[#9F106A]/25 flex items-center justify-center shrink-0">
+          <svg width="22" height="22" viewBox="-12 -12 24 26" aria-hidden="true">
+            <circle cx="0" cy="-2" r="6" fill="#9F106A" stroke="#0f172a" stroke-width="1.3"/>
+            <path d="M-5.5,3 L0,6.5 L5.5,3 M0,6.5 L0,11" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M-5.5,3 L0,6.5 L5.5,3 M0,6.5 L0,11" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Catholic Dioceses of the World</h1>
+          <p class="text-xs text-slate-500">Current Dioceses (A–Z loaded) · Canon 401 §1 age brackets &amp; metropolitan sees</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">
+          <span>Import JSON</span>
+          <input id="json-upload" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="export-json-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-medium text-white">
+          Download JSON
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- KPI Strip -->
+  <section class="bg-white border-b border-slate-200 px-4 py-2.5 sm:px-6">
+    <div class="w-full mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
+      <div class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-1.5">
+        <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">Shown Sees</div>
+        <div id="kpi-total" class="text-lg font-bold text-slate-900">0</div>
+      </div>
+      <div class="rounded-lg bg-emerald-50/70 border border-emerald-200 px-3 py-1.5">
+        <div class="text-[11px] font-medium text-emerald-700 uppercase tracking-wide">&lt; 73 / Exempt</div>
+        <div id="kpi-under73" class="text-lg font-bold text-emerald-800">0</div>
+      </div>
+      <div class="rounded-lg bg-amber-50/70 border border-amber-200 px-3 py-1.5">
+        <div class="text-[11px] font-medium text-amber-700 uppercase tracking-wide">73–75 yrs</div>
+        <div id="kpi-73to75" class="text-lg font-bold text-amber-800">0</div>
+      </div>
+      <div class="rounded-lg bg-rose-50/70 border border-rose-200 px-3 py-1.5">
+        <div class="text-[11px] font-medium text-rose-700 uppercase tracking-wide">&gt; 75 yrs</div>
+        <div id="kpi-over75" class="text-lg font-bold text-rose-800">0</div>
+      </div>
+      <div class="rounded-lg bg-slate-100 border border-slate-200 px-3 py-1.5">
+        <div class="text-[11px] font-medium text-slate-600 uppercase tracking-wide">Vacant / Pending</div>
+        <div id="kpi-vacant" class="text-lg font-bold text-slate-700">0</div>
+      </div>
+      <div class="rounded-lg bg-purple-50/70 border border-purple-200 px-3 py-1.5">
+        <div class="text-[11px] font-medium text-purple-800 uppercase tracking-wide">Metropolitan</div>
+        <div id="kpi-metro" class="text-lg font-bold text-purple-900">0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full px-4 py-4 sm:px-6 flex flex-col gap-4">
+    <!-- Filter Bar -->
+    <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col gap-3">
+      <div class="flex flex-wrap items-center gap-2.5 justify-between">
+        <div class="relative flex-1 min-w-[220px] max-w-md">
+          <input id="search-input" type="text" placeholder="Search diocese, city, country, or bishop..." class="w-full pl-3 pr-8 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+          <button id="clear-search-btn" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700">Clear</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-medium text-slate-500 mr-1">Jump to:</span>
+          <button type="button" data-region="world" class="region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">World</button>
+          <button type="button" data-region="northAmerica" class="region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">N. America</button>
+          <button type="button" data-region="pittsburgh" class="region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[#9F106A]/10 hover:bg-[#9F106A]/20 text-[#9F106A]">Pittsburgh (2 sees)</button>
+          <button type="button" data-region="europe" class="region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Europe</button>
+          <button type="button" data-region="rome" class="region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Rome</button>
+          <button type="button" data-region="latinAmerica" class="region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Latin America</button>
+          <button type="button" data-region="africa" class="region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Africa</button>
+          <button type="button" data-region="asia" class="region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Asia</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 border-t border-slate-100 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-semibold text-slate-600">Age:</span>
+          <button type="button" data-age="all" class="age-pill filter-pill active px-2.5 py-1 rounded-full border border-slate-300 font-medium">All</button>
+          <button type="button" data-age="under73" class="age-pill filter-pill px-2.5 py-1 rounded-full border border-emerald-300 text-emerald-800 bg-emerald-50/50 font-medium">&lt; 73 / Exempt</button>
+          <button type="button" data-age="73to75" class="age-pill filter-pill px-2.5 py-1 rounded-full border border-amber-300 text-amber-800 bg-amber-50/50 font-medium">73–75</button>
+          <button type="button" data-age="over75" class="age-pill filter-pill px-2.5 py-1 rounded-full border border-rose-300 text-rose-800 bg-rose-50/50 font-medium">&gt; 75</button>
+          <button type="button" data-age="vacant" class="age-pill filter-pill px-2.5 py-1 rounded-full border border-slate-300 text-slate-700 bg-slate-50 font-medium">Vacant / Pending</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-semibold text-slate-600">Rank:</span>
+          <button type="button" data-rank="all" class="rank-pill filter-pill active px-2.5 py-1 rounded-full border border-slate-300 font-medium">All</button>
+          <button type="button" data-rank="pope" class="rank-pill filter-pill px-2.5 py-1 rounded-full border border-slate-300 font-medium">Pope</button>
+          <button type="button" data-rank="cardinal" class="rank-pill filter-pill px-2.5 py-1 rounded-full border border-slate-300 font-medium">Cardinal</button>
+          <button type="button" data-rank="bishop" class="rank-pill filter-pill px-2.5 py-1 rounded-full border border-slate-300 font-medium">Bishop / Archbp.</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 ml-auto">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+            <input id="metro-only-toggle" type="checkbox" class="rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
+            <span>Metropolitan only</span>
+          </label>
+          <select id="rite-select" class="border border-slate-300 rounded-md px-2 py-1 text-xs font-medium text-slate-700 bg-white">
+            <option value="all">All Rites</option>
+            <option value="Latin">Latin Rite</option>
+            <option value="Eastern">Eastern Catholic</option>
+          </select>
+          <select id="status-select" class="border border-slate-300 rounded-md px-2 py-1 text-xs font-medium text-slate-700 bg-white">
+            <option id="status-all-opt" value="all">All Sees</option>
+            <option value="enriched">Verified Details Only</option>
+            <option value="unenriched">Pending Detail Fetch</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map + Detail Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+      <!-- Map Container -->
+      <div class="md:col-span-8 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div id="map-wrapper">
+          <div id="tooltip"></div>
+          <!-- Zoom Controls -->
+          <div class="absolute top-3 right-3 z-20 flex flex-col gap-1 bg-white/95 backdrop-blur rounded-lg border border-slate-200 shadow-sm p-1">
+            <button id="zoom-in-btn" type="button" title="Zoom in" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-sm font-bold text-slate-700">+</button>
+            <button id="zoom-out-btn" type="button" title="Zoom out" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-sm font-bold text-slate-700">−</button>
+            <button id="zoom-reset-btn" type="button" title="Reset view" class="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-[11px] font-semibold text-slate-600">1×</button>
+          </div>
+
+          <!-- Map Legend -->
+          <div class="hidden sm:block absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur rounded-lg border border-slate-200 shadow-sm p-2.5 text-[11px] text-slate-700 max-w-[245px]">
+            <div class="font-semibold text-slate-900 mb-1.5">Legend</div>
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="inline-block w-3 h-3 rounded-full bg-[#FFFFFF] border border-slate-800 shrink-0"></span>
+                <span>Pope of Rome (#FFFFFF)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="inline-block w-3 h-3 rounded-full bg-[#C41E3A] shrink-0"></span>
+                <span>Cardinal (#C41E3A)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="inline-block w-3 h-3 rounded-full bg-[#9F106A] shrink-0"></span>
+                <span>Bishop / Archbishop (#9F106A)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="inline-block w-3 h-3 rounded-full bg-[#64748B] shrink-0"></span>
+                <span>Sede Vacante</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="inline-block w-3 h-3 rounded-full bg-[#94A3B8] border border-slate-600 shrink-0"></span>
+                <span>Pending Ordinary (A–Z)</span>
+              </div>
+              <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
+                <svg width="14" height="12" viewBox="-8 -2 16 12" class="shrink-0">
+                  <path d="M-6,0 L0,4 L6,0 M0,4 L0,9" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+                  <path d="M-6,0 L0,4 L6,0 M0,4 L0,9" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>
+                <span>Pallium = Metropolitan See</span>
+              </div>
+              <div class="text-[10px] text-slate-500 pt-0.5">
+                Shared cities (e.g. Pittsburgh) display circles side-by-side.
+              </div>
+            </div>
+          </div>
+
+          <div id="map-loading" class="absolute inset-0 flex items-center justify-center bg-slate-100/80 text-sm font-medium text-slate-600 z-10">
+            Loading world map geometry...
+          </div>
+          <svg id="world-map" class="w-full h-full block"></svg>
+        </div>
+      </div>
+
+      <!-- Right Panel: Selected Diocese Detail + Filtered Directory -->
+      <div class="md:col-span-4 flex flex-col gap-4">
+        <!-- Detail Card -->
+        <div id="detail-card" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Selected Jurisdiction</div>
+          <div id="detail-empty" class="text-sm text-slate-500 py-3">
+            Click any circle on the map or select a jurisdiction below to inspect its ordinary, age bracket, and metropolitan status.
+          </div>
+          <div id="detail-content" class="hidden space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 id="detail-name" class="text-base font-bold text-slate-900 leading-snug"></h2>
+                <p id="detail-location" class="text-xs text-slate-500"></p>
+              </div>
+              <div id="detail-icon-preview" class="shrink-0"></div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5" id="detail-badges"></div>
+
+            <div class="bg-slate-50 rounded-lg border border-slate-200 p-3 space-y-1.5 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Ordinary</span>
+                <span id="detail-bishop" class="font-semibold text-slate-900 text-right"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Birth Date</span>
+                <span id="detail-dob" class="font-medium text-slate-700"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Age (Canon 401 §1)</span>
+                <span id="detail-age" class="font-semibold text-slate-900 text-right"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Rite / Tradition</span>
+                <span id="detail-rite" class="font-medium text-slate-700"></span>
+              </div>
+            </div>
+
+            <p id="detail-notes" class="text-xs text-slate-600 leading-relaxed"></p>
+            <a id="detail-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-block text-xs font-medium text-[#9F106A] hover:underline">
+              View on Catholic-Hierarchy →
+            </a>
+          </div>
+        </div>
+
+        <!-- Filtered List -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[340px]">
+          <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+            <span class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Jurisdictions</span>
+            <span id="list-count" class="text-xs font-medium text-slate-500">0</span>
+          </div>
+          <div id="diocese-list" class="divide-y divide-slate-100 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="max-w-[1600px] mx-auto px-4 sm:px-6 pb-6 pt-2 text-center text-xs text-slate-500">
+    Maintained by <a href="https://nmarshall-pgh.github.io/" target="_blank" rel="noopener noreferrer" class="font-medium text-slate-700 hover:text-slate-900 underline underline-offset-2">Nicholas Marshall</a>.
+  </footer>
+
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-lg shadow-lg"></div>
+
+  <script>
+    let INITIAL_DIOCESES = [];
+
+    const RANK_COLORS = {
+      pope: "#FFFFFF",
+      cardinal: "#C41E3A",
+      bishop: "#9F106A",
+      vacant: "#64748B",
+      unenriched: "#94A3B8"
+    };
+
+    // Fallback centroids [lng, lat] for microstates/territories omitted from 110m Natural Earth
+    const FALLBACK_COORDS = {
+      "Guam": [144.7937, 13.4443],
+      "Guadeloupe": [-61.5510, 16.2650],
+      "Martinique": [-61.0242, 14.6415],
+      "Saint Lucia": [-60.9789, 13.9094],
+      "French Guyana": [-53.1258, 3.9339],
+      "Cayman Islands": [-81.2546, 19.3133],
+      "Northern Mariana Islands": [145.6739, 15.0979],
+      "Federated States of Micronesia": [150.5508, 7.4256],
+      "Tuvalu": [179.1942, -8.5211],
+      "Malta": [14.3754, 35.9375],
+      "Gibraltar": [-5.3536, 36.1408],
+      "Barbados": [-59.5432, 13.1939],
+      "Bermuda": [-64.7505, 32.3078],
+      "Hong Kong": [114.1694, 22.3193],
+      "Singapore": [103.8198, 1.3521],
+      "Bahrain": [50.5577, 26.0667],
+      "Unknown": [12.4964, 41.9028]
+    };
+    const COUNTRY_TO_ISO2 = {
+      "Afghanistan": "AF", "Albania": "AL", "Algeria": "DZ", "American Samoa": "AS",
+      "Angola": "AO", "Archipelago of the Comores": "KM", "Argentina": "AR", "Armenia": "AM",
+      "Australia": "AU", "Austria": "AT", "Azerbaijan": "AZ", "Bahamas": "BS",
+      "Bahrain": "BH", "Bangladesh": "BD", "Belarus": "BY", "Belgium": "BE",
+      "Belize": "BZ", "Benin": "BJ", "Bermuda": "BM", "Bolivia": "BO",
+      "Bosnia and Herz.": "BA", "Botswana": "BW", "Brazil": "BR", "Bulgaria": "BG",
+      "Burkina Faso": "BF", "Burundi": "BI", "Cambodia": "KH", "Cameroon": "CM",
+      "Canada": "CA", "Cape Verde": "CV", "Cayman Islands": "KY", "Central African Rep.": "CF",
+      "Chad": "TD", "Chile": "CL", "China": "CN", "Colombia": "CO",
+      "Congo": "CG", "Cook Islands": "CK", "Costa Rica": "CR", "Croatia": "HR",
+      "Cuba": "CU", "Czechia": "CZ", "Côte d'Ivoire": "CI", "Dem. Rep. Congo": "CD",
+      "Denmark": "DK", "Djibouti": "DJ", "Dominica": "DM", "Dominican Rep.": "DO",
+      "Ecuador": "EC", "Egypt": "EG", "El Salvador": "SV", "Eq. Guinea": "GQ",
+      "Eritrea": "ER", "Estonia": "EE", "Ethiopia": "ET", "Falkland Is.": "FK",
+      "Federated States of Micronesia": "FM", "Finland": "FI", "France": "FR",
+      "French Guyana": "GF", "French Polynesia": "PF", "Gabon": "GA", "Gambia": "GM",
+      "Germany": "DE", "Ghana": "GH", "Gibraltar": "GI", "Greece": "GR",
+      "Grenada": "GD", "Guadeloupe": "GP", "Guam": "GU", "Guatemala": "GT",
+      "Guinea": "GN", "Guinea-Bissau": "GW", "Guyana": "GY", "Haiti": "HT",
+      "Honduras": "HN", "Hungary": "HU", "Iceland": "IS", "India": "IN",
+      "Indonesia": "ID", "Iran": "IR", "Iraq": "IQ", "Ireland": "IE",
+      "Israel": "IL", "Italy": "IT", "Jamaica": "JM", "Japan": "JP",
+      "Jordan": "JO", "Kazakhstan": "KZ", "Kazakhstan and Central Asia": "KZ",
+      "Kenya": "KE", "Kiribati": "KI", "Korea": "KR", "Kosovo": "XK",
+      "Kuwait": "KW", "Laos": "LA", "Latvia": "LV", "Lebanon": "LB",
+      "Lesotho": "LS", "Liberia": "LR", "Libya": "LY", "Lithuania": "LT",
+      "Luxembourg": "LU", "Madagascar": "MG", "Malawi": "MW", "Malaysia": "MY",
+      "Mali": "ML", "Malta": "MT", "Marshall Islands": "MH", "Martinique": "MQ",
+      "Mauritania": "MR", "Mauritius": "MU", "Mexico": "MX", "Moldova": "MD",
+      "Monaco": "MC", "Montenegro": "ME", "Morocco": "MA", "Mozambique": "MZ",
+      "Myanmar": "MM", "Namibia": "NA", "Nepal": "NP", "Netherlands": "NL",
+      "New Caledonia": "NC", "New Zealand": "NZ", "Nicaragua": "NI", "Niger": "NE",
+      "Nigeria": "NG", "North Korea": "KP", "Northern Mariana Islands": "MP",
+      "Norway": "NO", "Pakistan": "PK", "Palestine": "PS", "Panama": "PA",
+      "Papua New Guinea": "PG", "Paraguay": "PY", "Peru": "PE", "Philippines": "PH",
+      "Poland": "PL", "Portugal": "PT", "Puerto Rico": "PR", "Romania": "RO",
+      "Russian Federation": "RU", "Rwanda": "RW", "S. Sudan": "SS", "Saint Helena": "SH",
+      "Saint Lucia": "LC", "Saint Vincent and Grenadines": "VC", "Samoa": "WS",
+      "Senegal": "SN", "Serbia": "RS", "Sierra Leone": "SL", "Slovakia": "SK",
+      "Slovenia": "SI", "Solomon Is.": "SB", "Somalia": "SO", "South Africa": "ZA",
+      "South Korea": "KR", "Spain": "ES", "Sri Lanka": "LK", "Sudan": "SD",
+      "Suriname": "SR", "Switzerland": "CH", "Syria": "SY", "Taiwan": "TW",
+      "Tanzania": "TZ", "Thailand": "TH", "Timor-Leste": "TL", "Togo": "TG",
+      "Tokelau": "TK", "Tonga": "TO", "Trinidad and Tobago": "TT", "Tunisia": "TN",
+      "Turkey": "TR", "Turks and Caicos": "TC", "Tuvalu": "TV", "Uganda": "UG",
+      "Ukraine": "UA", "United Kingdom": "GB", "United States of America": "US",
+      "Uruguay": "UY", "Uzbekistan": "UZ", "Vanuatu": "VU", "Liechtenstein": "LI", "Netherlands Antilles": "CW", "Wallis and Futuna": "WF", "Western Sahara": "EH", "Venezuela": "VE", "Vietnam": "VN",
+      "Virgin Islands (British)": "VG", "Zambia": "ZM", "Zimbabwe": "ZW", "eSwatini": "SZ"
+    };
+
+    function normalizeCityName(s) {
+      if (!s) return "";
+      return s
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[’'`]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    }
+
+    function extractCityCandidates(d) {
+      const out = [];
+      const add = (val) => {
+        if (!val) return;
+        const n = normalizeCityName(val);
+        if (n && !out.includes(n)) out.push(n);
+      };
+
+      if (d.cityAlt) add(d.cityAlt);
+      add(d.city);
+
+      const raw = d.city || "";
+      // Handle "City in Country" or "City en España"
+      const mIn = raw.match(/^(.+?)\s+(?:in|en|of)\s+.+$/i);
+      if (mIn) add(mIn[1]);
+
+      // Handle "Saint ... of City" / "Our Lady ... of City" / "Notre-Dame ... de City"
+      const mOf = raw.match(/\b(?:of|de|del|di|in)\s+([A-ZÀ-Ž][^-–,]+)$/i);
+      if (mOf) add(mOf[1]);
+
+      // Handle hyphenated dual sees like "Cluj-Gherla" or "Aosta-..." or "Sainte-Croix-de-Paris"
+      if (raw.includes("-")) {
+        const parts = raw.split("-").map(x => x.trim()).filter(Boolean);
+        if (parts.length) {
+          add(parts[0]);
+          add(parts[parts.length - 1]);
+        }
+      }
+      if (raw.includes(",")) {
+        add(raw.split(",")[0]);
+      }
+      return out;
+    }
+
+    function assignMainCityCoords(citiesArray) {
+      const byCountry = new Map();
+      const globalMap = new Map();
+
+      for (let i = 0; i < citiesArray.length; i++) {
+        const c = citiesArray[i];
+        const norm = normalizeCityName(c.name);
+        if (!norm) continue;
+        const lng = parseFloat(c.lng);
+        const lat = parseFloat(c.lat);
+        if (isNaN(lat) || isNaN(lng)) continue;
+
+        const key = `${norm}|${c.country}`;
+        if (!byCountry.has(key)) byCountry.set(key, [lng, lat]);
+        if (!globalMap.has(norm)) globalMap.set(norm, [lng, lat]);
+      }
+
+      let matched = 0;
+      state.dioceses.forEach(d => {
+        if (d.lat != null && d.lng != null) return;
+        const iso2 = COUNTRY_TO_ISO2[d.country] || "";
+        const candidates = extractCityCandidates(d);
+        let found = null;
+        if (iso2) {
+          for (const cand of candidates) {
+            const hit = byCountry.get(`${cand}|${iso2}`);
+            if (hit) { found = hit; break; }
+          }
+        }
+        if (!found) {
+          for (const cand of candidates) {
+            const hit = globalMap.get(cand);
+            if (hit) { found = hit; break; }
+          }
+        }
+        if (found) {
+          d.lng = found[0];
+          d.lat = found[1];
+          d.coordSource = "city";
+          matched++;
+        }
+      });
+      return matched;
+    }
+
+
+    const state = {
+      dioceses: INITIAL_DIOCESES,
+      ageFilter: "all",
+      rankFilter: "all",
+      metroOnly: false,
+      riteFilter: "all",
+      statusFilter: "all",
+      search: "",
+      selectedId: null,
+      zoomK: 1,
+      countryCentroids: {}
+    };
+
+    function computeAge(birthDateStr) {
+      if (!birthDateStr) return null;
+      const dob = new Date(birthDateStr + "T00:00:00");
+      if (isNaN(dob.getTime())) return null;
+      const today = new Date();
+      let age = today.getFullYear() - dob.getFullYear();
+      const m = today.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+        age--;
+      }
+      return age;
+    }
+
+    function getAgeBracket(d) {
+      // Pope is always displayed in green as exempt from retirement age
+      if (d.rank === "pope") return "under73";
+      if (d.rank === "vacant" || !d.birthDate) return "vacant";
+      const age = computeAge(d.birthDate);
+      if (age === null) return "vacant";
+      if (age < 73) return "under73";
+      if (age <= 75) return "73to75";
+      return "over75";
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    // Circle + optional Pallium SVG markup (no mitre)
+    function createCircleMarkup(rank, isMetropolitan, enriched, scale = 1) {
+      const fill = RANK_COLORS[rank] || RANK_COLORS.unenriched;
+      const stroke = rank === "pope" ? "#1e293b" : (enriched ? "#0f172a" : "#475569");
+      const r = enriched ? 5.6 : 3.8;
+      const pallium = isMetropolitan ? `
+        <g transform="translate(0, 3.6)">
+          <path d="M-5.2,0 L0,3.2 L5.2,0 M0,3.2 L0,7.8" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M-5.2,0 L0,3.2 L5.2,0 M0,3.2 L0,7.8" fill="none" stroke="#ffffff" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="-2.8" cy="1.3" r="0.65" fill="#0f172a"/>
+          <circle cx="2.8" cy="1.3" r="0.65" fill="#0f172a"/>
+          <circle cx="0" cy="5.4" r="0.65" fill="#0f172a"/>
+        </g>` : "";
+
+      return `
+        <g transform="scale(${scale})">
+          <circle class="see-halo" cx="0" cy="0" r="${r + 4.2}"></circle>
+          <circle cx="0" cy="0" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${enriched ? 1.25 : 0.9}"></circle>
+          ${pallium}
+        </g>
+      `;
+    }
+
+    function getFilteredDioceses() {
+      const q = state.search.trim().toLowerCase();
+      return state.dioceses.filter(d => {
+        const bracket = getAgeBracket(d);
+        if (state.ageFilter !== "all" && bracket !== state.ageFilter) return false;
+        if (state.rankFilter !== "all" && d.rank !== state.rankFilter) return false;
+        if (state.metroOnly && !d.isMetropolitan) return false;
+        if (state.riteFilter !== "all" && d.rite !== state.riteFilter) return false;
+        if (state.statusFilter === "enriched" && !d.enriched) return false;
+        if (state.statusFilter === "unenriched" && d.enriched) return false;
+        if (q) {
+          const hay = `${d.name} ${d.city} ${d.country} ${d.state || ""} ${d.ordinary || ""} ${d.tradition || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function resolveCoords(d) {
+      if (d.lat != null && d.lng != null) return [d.lng, d.lat];
+      const c = d.country || "Unknown";
+      if (state.countryCentroids[c]) return state.countryCentroids[c];
+      if (FALLBACK_COORDS[c]) return FALLBACK_COORDS[c];
+      return [12.4964, 41.9028];
+    }
+
+    // Group exact-coord dioceses side-by-side by city, and arrange country-centroid dioceses in a compact spiral
+    function computePositionedItems(items, projection) {
+      const exactGroups = new Map();
+      const spiralGroups = new Map();
+
+      items.forEach(d => {
+        if (d.lat != null && d.lng != null) {
+          const key = `${d.city.toLowerCase()}|${d.country.toLowerCase()}`;
+          if (!exactGroups.has(key)) exactGroups.set(key, []);
+          exactGroups.get(key).push(d);
+        } else {
+          const key = d.country || "Unknown";
+          if (!spiralGroups.has(key)) spiralGroups.set(key, []);
+          spiralGroups.get(key).push(d);
+        }
+      });
+
+      const result = [];
+
+      exactGroups.forEach(group => {
+        const mode = group.length <= 5 ? "row" : "spiral";
+        group.forEach((d, idx) => {
+          const projected = projection([d.lng, d.lat]);
+          if (!projected) return;
+          result.push({
+            ...d,
+            baseX: projected[0],
+            baseY: projected[1],
+            layoutMode: mode,
+            clusterIdx: idx,
+            clusterSize: group.length
+          });
+        });
+      });
+
+      spiralGroups.forEach(group => {
+        group.forEach((d, idx) => {
+          const coords = resolveCoords(d);
+          const projected = projection(coords);
+          if (!projected) return;
+          result.push({
+            ...d,
+            baseX: projected[0],
+            baseY: projected[1],
+            layoutMode: "spiral",
+            clusterIdx: idx,
+            clusterSize: group.length
+          });
+        });
+      });
+
+      return result;
+    }
+
+    let svg, mapG, markersG, projection, zoomBehavior;
+    const width = 960;
+    const height = 560;
+
+    async function initMap() {
+      svg = d3.select("#world-map")
+        .attr("viewBox", `0 0 ${width} ${height}`)
+        .attr("preserveAspectRatio", "xMidYMid meet");
+
+      projection = d3.geoNaturalEarth1()
+        .scale(178)
+        .translate([width / 2, height / 2 + 12]);
+
+      const path = d3.geoPath(projection);
+      mapG = svg.append("g");
+
+      mapG.append("path")
+        .datum(d3.geoGraticule10())
+        .attr("class", "graticule")
+        .attr("d", path);
+
+      mapG.append("path")
+        .datum({ type: "Sphere" })
+        .attr("class", "sphere-outline")
+        .attr("d", path);
+
+      const countriesG = mapG.append("g").attr("class", "countries-layer");
+      markersG = mapG.append("g").attr("class", "markers-layer");
+
+      const worldPromise = d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json");
+      const citiesPromise = d3.json("https://cdn.jsdelivr.net/npm/cities.json@1.1.66/cities.json")
+        .catch(() => d3.json("https://raw.githubusercontent.com/lutangar/cities.json/master/cities.json"));
+
+      try {
+        const world = await worldPromise;
+        const countries = topojson.feature(world, world.objects.countries);
+
+        countries.features.forEach(f => {
+          const name = f.properties && f.properties.name;
+          if (name) {
+            const c = d3.geoCentroid(f);
+            if (c && !isNaN(c[0]) && !isNaN(c[1])) {
+              state.countryCentroids[name] = c;
+            }
+          }
+        });
+
+        countriesG.selectAll("path")
+          .data(countries.features)
+          .join("path")
+          .attr("class", "country")
+          .attr("d", path);
+        document.getElementById("map-loading").classList.add("hidden");
+      } catch (err) {
+        const loadingEl = document.getElementById("map-loading");
+        loadingEl.textContent = "Offline mode: base map tiles unavailable, showing graticule + dioceses.";
+        loadingEl.className = "absolute top-3 left-3 z-10 bg-white/90 text-slate-600 text-[11px] font-medium px-2.5 py-1 rounded-md border border-slate-200";
+      }
+
+      citiesPromise.then(cities => {
+        if (Array.isArray(cities) && cities.length > 0) {
+          const matched = assignMainCityCoords(cities);
+          render();
+          showToast(`Assigned main city coordinates to ${matched.toLocaleString()} dioceses.`);
+        }
+      }).catch(() => {
+        // Offline fallback: country centroids already handle placement
+      });
+
+      zoomBehavior = d3.zoom()
+        .scaleExtent([1, 20])
+        .on("zoom", (event) => {
+          state.zoomK = event.transform.k;
+          mapG.attr("transform", event.transform);
+          updateMarkerTransforms();
+        });
+
+      svg.call(zoomBehavior);
+      render();
+    }
+
+    function updateMarkerTransforms() {
+      if (!markersG) return;
+      const k = state.zoomK || 1;
+      const rowSpacing = 14 / k;
+      const markerScale = 1 / Math.pow(k, 0.72);
+      const goldenAngle = 2.3999632;
+
+      markersG.selectAll(".see-marker")
+        .attr("transform", d => {
+          if (d.layoutMode === "row") {
+            const dx = (d.clusterIdx - (d.clusterSize - 1) / 2) * rowSpacing;
+            return `translate(${d.baseX + dx}, ${d.baseY}) scale(${markerScale})`;
+          }
+          const radius = (4.2 * Math.sqrt(d.clusterIdx)) / Math.pow(k, 0.65);
+          const angle = d.clusterIdx * goldenAngle;
+          const dx = radius * Math.cos(angle);
+          const dy = radius * Math.sin(angle);
+          return `translate(${d.baseX + dx}, ${d.baseY + dy}) scale(${markerScale})`;
+        });
+    }
+
+    function renderKPIs(filtered) {
+      let under73 = 0, b73to75 = 0, over75 = 0, vacant = 0, metro = 0;
+      filtered.forEach(d => {
+        const b = getAgeBracket(d);
+        if (b === "under73") under73++;
+        else if (b === "73to75") b73to75++;
+        else if (b === "over75") over75++;
+        else vacant++;
+        if (d.isMetropolitan) metro++;
+      });
+      document.getElementById("kpi-total").textContent = filtered.length.toLocaleString();
+      document.getElementById("kpi-under73").textContent = under73.toLocaleString();
+      document.getElementById("kpi-73to75").textContent = b73to75.toLocaleString();
+      document.getElementById("kpi-over75").textContent = over75.toLocaleString();
+      document.getElementById("kpi-vacant").textContent = vacant.toLocaleString();
+      document.getElementById("kpi-metro").textContent = metro.toLocaleString();
+    }
+
+    function renderList(filtered) {
+      const listEl = document.getElementById("diocese-list");
+      document.getElementById("list-count").textContent = `${filtered.length.toLocaleString()} shown`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="p-4 text-xs text-slate-500 text-center">No jurisdictions match the current filters.</div>`;
+        return;
+      }
+
+      const cap = 150;
+      const slice = filtered.slice(0, cap);
+
+      listEl.innerHTML = slice.map(d => {
+        const age = computeAge(d.birthDate);
+        const bracket = getAgeBracket(d);
+        const isSelected = state.selectedId === d.id;
+        const badgeClass =
+          bracket === "under73" ? "bg-emerald-100 text-emerald-800" :
+          bracket === "73to75" ? "bg-amber-100 text-amber-800" :
+          bracket === "over75" ? "bg-rose-100 text-rose-800" :
+          "bg-slate-100 text-slate-700";
+
+        const ageLabel =
+          d.rank === "pope" && age !== null ? `Age ${age} (Exempt)` :
+          age !== null ? `Age ${age}` :
+          d.rank === "vacant" ? "Vacant" : "Pending";
+
+        return `
+          <button type="button" data-id="${d.id}" class="diocese-row w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-2 ${isSelected ? "bg-slate-100" : ""}">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-900 truncate">${d.name}</div>
+              <div class="text-[11px] text-slate-500 truncate">${d.ordinary} · ${d.city}, ${d.country}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${d.isMetropolitan ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">Metro</span>` : ""}
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${badgeClass}">${ageLabel}</span>
+            </div>
+          </button>
+        `;
+      }).join("") + (filtered.length > cap ? `<div class="p-2.5 text-[11px] text-center text-slate-500 bg-slate-50">Showing first ${cap} of ${filtered.length.toLocaleString()} sees. Use search or filters to narrow.</div>` : "");
+    }
+
+    function renderDetail(diocese) {
+      const emptyEl = document.getElementById("detail-empty");
+      const contentEl = document.getElementById("detail-content");
+      if (!diocese) {
+        emptyEl.classList.remove("hidden");
+        contentEl.classList.add("hidden");
+        return;
+      }
+      emptyEl.classList.add("hidden");
+      contentEl.classList.remove("hidden");
+
+      document.getElementById("detail-name").textContent = diocese.name;
+      document.getElementById("detail-location").textContent = `${diocese.type} · ${diocese.city}, ${diocese.country}`;
+      document.getElementById("detail-icon-preview").innerHTML =
+        `<svg width="34" height="34" viewBox="-12 -12 24 26">${createCircleMarkup(diocese.rank, diocese.isMetropolitan, diocese.enriched, 1.25)}</svg>`;
+
+      const age = computeAge(diocese.birthDate);
+      const bracket = getAgeBracket(diocese);
+      const bracketText =
+        diocese.rank === "pope" ? "Exempt from retirement age (Pope)" :
+        bracket === "under73" ? "Far from retirement (<73)" :
+        bracket === "73to75" ? "Approaching retirement (73–75)" :
+        bracket === "over75" ? "Past retirement age (>75)" :
+        diocese.rank === "vacant" ? "Sede Vacante" : "Pending detail fetch";
+
+      const rankText =
+        diocese.rank === "pope" ? "Pope of Rome" :
+        diocese.rank === "cardinal" ? "Cardinal" :
+        diocese.rank === "vacant" ? "Vacant" :
+        diocese.rank === "unenriched" ? "Pending Rank" : "Bishop / Archbishop";
+
+      document.getElementById("detail-badges").innerHTML = `
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-800">${rankText}</span>
+        ${diocese.isMetropolitan ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-900">Metropolitan (Pallium)</span>` : ""}
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+          bracket === "under73" ? "bg-emerald-100 text-emerald-800" :
+          bracket === "73to75" ? "bg-amber-100 text-amber-800" :
+          bracket === "over75" ? "bg-rose-100 text-rose-800" : "bg-slate-200 text-slate-700"
+        }">${bracketText}</span>
+      `;
+
+      document.getElementById("detail-bishop").textContent = diocese.ordinary || "—";
+      document.getElementById("detail-dob").textContent = diocese.birthDate || "N/A";
+      document.getElementById("detail-age").textContent =
+        diocese.rank === "pope" && age !== null ? `${age} years (Exempt from Canon 401 §1)` :
+        age !== null ? `${age} years` :
+        diocese.rank === "vacant" ? "Sede Vacante" : "Pending";
+      document.getElementById("detail-rite").textContent = diocese.tradition ? `${diocese.rite} (${diocese.tradition})` : diocese.rite;
+      document.getElementById("detail-notes").textContent = diocese.notes || "";
+
+      const linkEl = document.getElementById("detail-link");
+      if (diocese.chUrl) {
+        linkEl.href = diocese.chUrl;
+        linkEl.classList.remove("hidden");
+      } else {
+        linkEl.classList.add("hidden");
+      }
+    }
+
+    function renderMap(filtered) {
+      if (!markersG) return;
+      const positioned = computePositionedItems(filtered, projection);
+      const tooltip = document.getElementById("tooltip");
+      const wrapper = document.getElementById("map-wrapper");
+
+      const nodes = markersG.selectAll(".see-marker")
+        .data(positioned, d => d.id)
+        .join(
+          enter => enter.append("g")
+            .attr("class", d => `see-marker ${state.selectedId === d.id ? "selected" : ""}`)
+            .html(d => createCircleMarkup(d.rank, d.isMetropolitan, d.enriched, 1)),
+          update => update
+            .attr("class", d => `see-marker ${state.selectedId === d.id ? "selected" : ""}`)
+            .html(d => createCircleMarkup(d.rank, d.isMetropolitan, d.enriched, 1)),
+          exit => exit.remove()
+        );
+
+      nodes
+        .on("mouseenter", (event, d) => {
+          const age = computeAge(d.birthDate);
+          const ageLine = d.rank === "pope" && age !== null
+            ? `Age ${age} (Exempt)`
+            : age !== null ? `Age ${age}`
+            : d.rank === "vacant" ? "Sede Vacante" : "Pending details";
+          tooltip.innerHTML = `
+            <div class="font-semibold text-white">${d.name}</div>
+            <div class="text-slate-300">${d.ordinary}</div>
+            <div class="text-slate-400 mt-0.5">${d.city}, ${d.country} · ${ageLine}${d.isMetropolitan ? " · Metropolitan" : ""}</div>
+          `;
+          tooltip.style.opacity = "1";
+        })
+        .on("mousemove", (event) => {
+          const rect = wrapper.getBoundingClientRect();
+          const x = Math.min(rect.width - 240, Math.max(8, event.clientX - rect.left + 12));
+          const y = Math.min(rect.height - 80, Math.max(8, event.clientY - rect.top - 12));
+          tooltip.style.left = `${x}px`;
+          tooltip.style.top = `${y}px`;
+        })
+        .on("mouseleave", () => {
+          tooltip.style.opacity = "0";
+        })
+        .on("click", (event, d) => {
+          event.stopPropagation();
+          selectDiocese(d.id);
+        });
+
+      updateMarkerTransforms();
+    }
+
+    function selectDiocese(id) {
+      state.selectedId = id;
+      const found = state.dioceses.find(d => d.id === id) || null;
+      renderDetail(found);
+      render();
+    }
+
+    function zoomToPoint(lng, lat, scale) {
+      if (!svg || !zoomBehavior) return;
+      const [x, y] = projection([lng, lat]);
+      const transform = d3.zoomIdentity
+        .translate(width / 2, height / 2)
+        .scale(scale)
+        .translate(-x, -y);
+      svg.transition().duration(650).call(zoomBehavior.transform, transform);
+    }
+
+    function updateStatusCount() {
+      const opt = document.getElementById('status-all-opt');
+      if (opt) opt.textContent = `All Sees (${state.dioceses.length.toLocaleString()})`;
+    }
+
+    function render() {
+      updateStatusCount();
+      const filtered = getFilteredDioceses();
+      renderKPIs(filtered);
+      renderList(filtered);
+      renderMap(filtered);
+    }
+
+    // Event bindings
+    document.querySelectorAll(".age-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".age-pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.ageFilter = btn.dataset.age;
+        render();
+      });
+    });
+
+    document.querySelectorAll(".rank-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".rank-pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.rankFilter = btn.dataset.rank;
+        render();
+      });
+    });
+
+    document.getElementById("metro-only-toggle").addEventListener("change", (e) => {
+      state.metroOnly = e.target.checked;
+      render();
+    });
+
+    document.getElementById("rite-select").addEventListener("change", (e) => {
+      state.riteFilter = e.target.value;
+      render();
+    });
+
+    document.getElementById("status-select").addEventListener("change", (e) => {
+      state.statusFilter = e.target.value;
+      render();
+    });
+
+    const searchInput = document.getElementById("search-input");
+    const clearSearchBtn = document.getElementById("clear-search-btn");
+    searchInput.addEventListener("input", (e) => {
+      state.search = e.target.value;
+      clearSearchBtn.classList.toggle("hidden", !state.search);
+      render();
+    });
+    clearSearchBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      state.search = "";
+      clearSearchBtn.classList.add("hidden");
+      render();
+    });
+
+    document.getElementById("diocese-list").addEventListener("click", (e) => {
+      const row = e.target.closest(".diocese-row");
+      if (!row) return;
+      const id = row.dataset.id;
+      const d = state.dioceses.find(item => item.id === id);
+      if (d) {
+        selectDiocese(id);
+        const [lng, lat] = resolveCoords(d);
+        zoomToPoint(lng, lat, Math.max(state.zoomK, 4.5));
+      }
+    });
+
+    const REGIONS = {
+      world: null,
+      northAmerica: { lng: -95, lat: 40, scale: 2.8 },
+      pittsburgh: { lng: -79.9959, lat: 40.4406, scale: 9 },
+      europe: { lng: 11, lat: 48, scale: 4.2 },
+      rome: { lng: 12.4964, lat: 41.9028, scale: 8 },
+      latinAmerica: { lng: -68, lat: -10, scale: 2.3 },
+      africa: { lng: 18, lat: 3, scale: 2.5 },
+      asia: { lng: 105, lat: 20, scale: 2.6 }
+    };
+
+    document.querySelectorAll(".region-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const reg = REGIONS[btn.dataset.region];
+        if (!reg) {
+          svg.transition().duration(600).call(zoomBehavior.transform, d3.zoomIdentity);
+        } else {
+          zoomToPoint(reg.lng, reg.lat, reg.scale);
+        }
+      });
+    });
+
+    document.getElementById("zoom-in-btn").addEventListener("click", () => {
+      svg.transition().duration(250).call(zoomBehavior.scaleBy, 1.5);
+    });
+    document.getElementById("zoom-out-btn").addEventListener("click", () => {
+      svg.transition().duration(250).call(zoomBehavior.scaleBy, 0.67);
+    });
+    document.getElementById("zoom-reset-btn").addEventListener("click", () => {
+      svg.transition().duration(500).call(zoomBehavior.transform, d3.zoomIdentity);
+    });
+
+    document.getElementById("json-upload").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const arr = Array.isArray(parsed) ? parsed : parsed.dioceses;
+        if (!Array.isArray(arr) || arr.length === 0) {
+          showToast("Invalid JSON: expected an array of diocese objects.");
+          return;
+        }
+        state.dioceses = arr;
+        state.selectedId = null;
+        renderDetail(null);
+        render();
+        showToast(`Loaded ${arr.length.toLocaleString()} jurisdictions from ${file.name}.`);
+      } catch (err) {
+        showToast("Could not parse JSON file.");
+      }
+      e.target.value = "";
+    });
+
+    document.getElementById("export-json-btn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.dioceses, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "dioceses.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Downloaded dioceses.json");
+    });
+
+    async function loadInitialData() {
+      try {
+        const res = await fetch("./dioceses.json");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          INITIAL_DIOCESES = data;
+          state.dioceses = data;
+          renderAll();
+          if (data.some(d => d.id === "droma")) selectDiocese("droma");
+          else if (data.length) selectDiocese(data[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to load dioceses.json:", err);
+        showToast("Could not load dioceses.json (serve via HTTP/GitHub Pages or use Import JSON).");
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initMap();
+      loadInitialData();
+    });
+  </script>
+</body>
+</html>
