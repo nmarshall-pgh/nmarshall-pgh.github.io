@@ -18,8 +18,8 @@ Additionally, I think the map could use some work.
 
 The below are diocese in my to-do list. Please report additional issues or incomplete datapoints to me as they are found. For varying reasons, not every diocese has been populated correctly or fully. In China, for an example, appointments are subject to a peculiar bilateral treaty between the People's Republic of China and the Holy See. The details of that treaty are not public, and the biographies of appointees are... selective. Bishops from the so-called "underground church" were not usually appointed through the regular public channels. Thus, in both cases, birthdates are often missing. 
 - [ ] Nancheng [Nancheng] (China)
-- [ ] Netherlands, Military (Netherlands)
-- [ ] New Westminster (Ukrainian) (Canada)
+- [x] Netherlands, Military (Netherlands)
+- [x] New Westminster (Ukrainian) (Canada)
 - [ ] Nicopoli (Bulgaria)
 - [ ] Notre-Dame du Liban de Paris (Maronite) (France)
 - [ ] Nuestra Señora del Paraíso en México (Melkite Greek) (Unknown)
