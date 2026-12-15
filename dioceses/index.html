@@ -639,7 +639,7 @@
       });
 
       zoomBehavior = d3.zoom()
-        .scaleExtent([1, 60])
+        .scaleExtent([1, 100])
         .on("zoom", (event) => {
           state.zoomK = event.transform.k;
           mapG.attr("transform", event.transform);
