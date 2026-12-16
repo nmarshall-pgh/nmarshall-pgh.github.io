@@ -22877,26 +22877,6 @@
     "notes": "Patriarchal Dependent Territory of the Chaldean Patriarchate of Baghdad; Patriarchal Exarchate/Vicariate is sede vacante."
   },
   {
-    "id": "djeme",
-    "name": "Jerusalem {Gerusalemme} (Melkite Greek)",
-    "type": "Patriarchal Dependent Territory",
-    "rite": "Eastern",
-    "tradition": "Melkite Greek",
-    "city": "Jerusalem",
-    "cityAlt": "Gerusalemme",
-    "state": null,
-    "country": "Palestine",
-    "lat": 31.7765,
-    "lng": 35.2278,
-    "isMetropolitan": false,
-    "rank": "bishop",
-    "ordinary": "Yaser Rasmi Hanna Al-Ayyash",
-    "birthDate": "1955-12-04",
-    "enriched": true,
-    "chUrl": "https://www.catholic-hierarchy.org/diocese/djeme.html",
-    "notes": "Archbishop serving as Protosyncellus (Patriarchal Vicar) of the Patriarchal Dependent Territory."
-  },
-  {
     "id": "dgear",
     "name": "Jerusalem and Amman {Gerusalemme e Amman} (Armenian)",
     "type": "Patriarchal Exarchate",
@@ -37526,26 +37506,6 @@
     "enriched": true,
     "chUrl": "https://www.catholic-hierarchy.org/diocese/dopmp.html",
     "notes": ""
-  },
-  {
-    "id": "dqod0",
-    "name": "Opus Dei",
-    "type": "Personal Prelature",
-    "rite": "Latin",
-    "tradition": null,
-    "city": "Rome",
-    "cityAlt": null,
-    "state": null,
-    "country": "Italy",
-    "lat": 41.8919,
-    "lng": 12.5113,
-    "isMetropolitan": false,
-    "rank": "bishop",
-    "ordinary": "Fernando Ocáriz Braña",
-    "birthDate": "1944-10-27",
-    "enriched": true,
-    "chUrl": "https://www.catholic-hierarchy.org/diocese/dqod0.html",
-    "notes": "Prelate of Opus Dei (monsignor/presbyter, not consecrated bishop)"
   },
   {
     "id": "dorad",
@@ -52348,26 +52308,6 @@
     "notes": ""
   },
   {
-    "id": "dmlug",
-    "name": "Uganda, Military",
-    "type": "Military Ordinariate",
-    "rite": "Latin",
-    "tradition": null,
-    "city": "Uganda, Military",
-    "cityAlt": null,
-    "state": null,
-    "country": "Uganda",
-    "lat": 0.3163,
-    "lng": 32.5822,
-    "isMetropolitan": false,
-    "rank": "vacant",
-    "ordinary": "Vacant",
-    "birthDate": null,
-    "enriched": true,
-    "chUrl": "https://www.catholic-hierarchy.org/diocese/dmlug.html",
-    "notes": "James Odongo died 4 Dec 2020"
-  },
-  {
     "id": "dugen",
     "name": "Ugento-Santa Maria di Leuca",
     "type": "Diocese",
@@ -63405,7 +63345,7 @@
     "birthDate": null,
     "enriched": true,
     "chUrl": "https://www.catholic-hierarchy.org/diocese/dsteu.html",
-    "notes": "Sede vacante since 28 September 2023. Bishop Edward Mark Lohse serving as Apostolic Administrator since 14 June 2024; on 12 December 2026 Pope Leo XIV ordered a search for a new bishop, ending Columbus merger talks."
+    "notes": "Sede vacante since 28 September 2023. Bishop Edward Mark Lohse serving as Apostolic Administrator."
   },
   {
     "id": "dstos",
