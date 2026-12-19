@@ -654,22 +654,35 @@
 
     function updateMarkerTransforms() {
       if (!markersG) return;
-      const k = state.zoomK || 1;
-      const rowSpacing = 14 / k;
-      const markerScale = 1 / Math.pow(k, 0.72);
-      const goldenAngle = 2.3999632;
-
-      markersG.selectAll(".see-marker")
-        .attr("transform", d => {
-          if (d.layoutMode === "row") {
-            const dx = (d.clusterIdx - (d.clusterSize - 1) / 2) * rowSpacing;
-            return `translate(${d.baseX + dx}, ${d.baseY}) scale(${markerScale})`;
-          }
-          const radius = (4.2 * Math.sqrt(d.clusterIdx)) / Math.pow(k, 0.65);
-          const angle = d.clusterIdx * goldenAngle;
-          const dx = radius * Math.cos(angle);
-          const dy = radius * Math.sin(angle);
-          return `translate(${d.baseX + dx}, ${d.baseY + dy}) scale(${markerScale})`;
+        const k = state.zoomK || 1;
+        const markerScale = 1 / Math.pow(k, 0.72);
+        const goldenAngle = 2.3999632;
+      
+        // Normalized progress from 0 (at 1× world view) to 1 (at >= 12× city view)
+        const zoomT = Math.min(1, Math.max(0, (k - 1) / 11));
+      
+        // Base visual diameter of an enriched circle (2 * 5.6 + ~1.25 stroke)
+        const circleDiameter = 12.5;
+      
+        // Tight at 1× (10px equivalent), generous gap when zoomed in (19px+ equivalent)
+        const rowGapFactor = 0.8 + 0.75 * zoomT; // 0.8× at 1× -> 1.55× at 12×+
+        const rowSpacing = circleDiameter * rowGapFactor * markerScale;
+      
+        // Spiral radius also scales with markerScale so >5-see cities fan out cleanly
+        const spiralFactor = 0.55 + 0.55 * zoomT; // compact at 1× -> well-spaced at 12×+
+        const spiralBase = circleDiameter * spiralFactor * markerScale;
+      
+        markersG.selectAll(".see-marker")
+          .attr("transform", d => {
+            if (d.layoutMode === "row") {
+              const dx = (d.clusterIdx - (d.clusterSize - 1) / 2) * rowSpacing;
+              return `translate(${d.baseX + dx}, ${d.baseY}) scale(${markerScale})`;
+            }
+            const radius = spiralBase * Math.sqrt(d.clusterIdx);
+            const angle = d.clusterIdx * goldenAngle;
+            const dx = radius * Math.cos(angle);
+            const dy = radius * Math.sin(angle);
+            return `translate(${d.baseX + dx}, ${d.baseY + dy}) scale(${markerScale})`;
         });
     }
 
