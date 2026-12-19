@@ -4478,7 +4478,7 @@
   },
   {
     "id": "dbagh",
-    "name": "Baghdad",
+    "name": "Baghdad of the Latins",
     "type": "Archdiocese",
     "rite": "Latin",
     "tradition": null,
@@ -4488,10 +4488,10 @@
     "country": "Iraq",
     "lat": 33.3153,
     "lng": 44.3661,
-    "isMetropolitan": false,
+    "isMetropolitan": true,
     "rank": "bishop",
-    "ordinary": "Jean Benjamin Sleiman",
-    "birthDate": "1946-06-30",
+    "ordinary": "Abdo Mikhael Abdo, O.C.D.",
+    "birthDate": "1971-06-22",
     "enriched": true,
     "chUrl": "https://www.catholic-hierarchy.org/diocese/dbagh.html",
     "notes": "Latin Archdiocese immediately subject to Holy See."
