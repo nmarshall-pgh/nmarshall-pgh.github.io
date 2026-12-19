@@ -110,6 +110,7 @@
           <button type="button" data-rank="pope" class="rank-pill filter-pill px-2.5 py-1 rounded-full border border-slate-300 font-medium">Pope</button>
           <button type="button" data-rank="cardinal" class="rank-pill filter-pill px-2.5 py-1 rounded-full border border-slate-300 font-medium">Cardinal</button>
           <button type="button" data-rank="bishop" class="rank-pill filter-pill px-2.5 py-1 rounded-full border border-slate-300 font-medium">Bishop / Archbp.</button>
+          <button type="button" data-rank="priest" class="rank-pill filter-pill px-2.5 py-1 rounded-full border border-slate-300 font-medium">Abbot / Priest</button>
         </div>
 
         <div class="flex flex-wrap items-center gap-3 ml-auto">
@@ -256,6 +257,7 @@
       cardinal: "#C41E3A",
       bishop: "#9F106A",
       vacant: "#64748B",
+      priest: "#140707",
       unenriched: "#94A3B8"
     };
 
@@ -760,6 +762,7 @@
         diocese.rank === "pope" ? "Pope of Rome" :
         diocese.rank === "cardinal" ? "Cardinal" :
         diocese.rank === "vacant" ? "Vacant" :
+        diocese.rank === "priest" ? "Abbot / Priest" :
         diocese.rank === "unenriched" ? "Pending Rank" : "Bishop / Archbishop";
 
       document.getElementById("detail-badges").innerHTML = `
