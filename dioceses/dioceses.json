@@ -4457,26 +4457,6 @@
     "notes": "Appointed September 2018."
   },
   {
-    "id": "dbach",
-    "name": "Baghdad (Chaldean)",
-    "type": "Archeparchy",
-    "rite": "Eastern",
-    "tradition": "Chaldean",
-    "city": "Baghdad",
-    "cityAlt": null,
-    "state": null,
-    "country": "Iraq",
-    "lat": 33.3153,
-    "lng": 44.3661,
-    "isMetropolitan": false,
-    "rank": "bishop",
-    "ordinary": "Paul III Nona",
-    "birthDate": "1967-11-01",
-    "enriched": true,
-    "chUrl": "https://www.catholic-hierarchy.org/diocese/dbach.html",
-    "notes": "Chaldean Archeparchy; elected April 2026."
-  },
-  {
     "id": "dbagh",
     "name": "Baghdad of the Latins",
     "type": "Archdiocese",
