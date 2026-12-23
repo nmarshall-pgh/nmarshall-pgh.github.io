@@ -125,8 +125,8 @@
           </select>
           <select id="status-select" class="border border-slate-300 rounded-md px-2 py-1 text-xs font-medium text-slate-700 bg-white">
             <option id="status-all-opt" value="all">All Sees</option>
-            <option value="enriched">Verified Details Only</option>
-            <option value="unenriched">Pending Detail Fetch</option>
+            <option value="enriched">Verified Details</option>
+            <option value="unenriched">Missing Information</option>
           </select>
         </div>
       </div>
@@ -472,7 +472,8 @@
     function createCircleMarkup(rank, isMetropolitan, enriched, scale = 1) {
       const fill = RANK_COLORS[rank] || RANK_COLORS.unenriched;
       const stroke = rank === "pope" ? "#1e293b" : (enriched ? "#0f172a" : "#475569");
-      const r = enriched ? 5.6 : 3.8;
+      // const r = enriched ? 5.6 : 3.8;
+      const r = 5.0;
       const pallium = isMetropolitan ? `
         <g transform="translate(0, 3.6)">
           <path d="M-5.2,0 L0,3.2 L5.2,0 M0,3.2 L0,7.8" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -485,7 +486,7 @@
       return `
         <g transform="scale(${scale})">
           <circle class="see-halo" cx="0" cy="0" r="${r + 4.2}"></circle>
-          <circle cx="0" cy="0" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${enriched ? 1.25 : 0.9}"></circle>
+          <circle cx="0" cy="0" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${1.0}"></circle>
           ${pallium}
         </g>
       `;
