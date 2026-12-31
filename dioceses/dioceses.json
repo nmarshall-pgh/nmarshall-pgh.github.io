@@ -12029,12 +12029,12 @@
     "lat": 54.4103,
     "lng": -7.1722,
     "isMetropolitan": false,
-    "rank": "bishop",
-    "ordinary": "Lawrence Duffy",
-    "birthDate": "1951-11-27",
+    "rank": "vacant",
+    "ordinary": "Vacant",
+    "birthDate": null,
     "enriched": true,
     "chUrl": "https://www.catholic-hierarchy.org/diocese/dclog.html",
-    "notes": "Bishop since 2019; cathedral in Monaghan."
+    "notes": "Cathedral in Monaghan."
   },
   {
     "id": "dclon",
@@ -36589,9 +36589,9 @@
     "lat": 34.0209,
     "lng": -6.8416,
     "isMetropolitan": false,
-    "rank": "cardinal",
-    "ordinary": "Cristóbal López Romero",
-    "birthDate": "1952-05-19",
+    "rank": "archbishop",
+    "ordinary": "Mario León Dorado",
+    "birthDate": "1974-03-16",
     "enriched": true,
     "chUrl": "https://www.catholic-hierarchy.org/diocese/drabt.html",
     "notes": "Immediately subject to the Holy See."
